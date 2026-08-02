@@ -1,0 +1,848 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * PM dashboard · screens on aster
+ *
+ * Layout only. Every visual decision — colour, border, radius, type, control
+ * height — comes from aster tokens and aster component classes. If a rule here
+ * sets a colour it is either a token reference or a bug.
+ *
+ * Three things this file deliberately does NOT do:
+ *
+ *   1. It declares no palette. The dashboard's warm olive/sand tokens are gone;
+ *      the accent is ink, and hue appears only through --as-ok/warn/danger.
+ *   2. It draws no panels. Sections are separated by --as-rule hairlines. The
+ *      only boxes left are .as-card on the detail page, where a card genuinely
+ *      groups a heterogeneous block of facts.
+ *   3. It ships no dark-mode duplicate. aster's light-dark() resolves against
+ *      color-scheme, so the whole dark theme is the absence of a rule here.
+ *
+ * Mobile-first. The 900px breakpoint is the single layout switch: below it the
+ * dense tables become card lists, which is what the current dashboard already
+ * does at `lg:`.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer pm.screens {
+
+  /* aster's reset sets `svg { display: block }` for media. Icons sit inside
+   * text, so they opt back into the line box here rather than each caller
+   * carrying a style attribute. */
+  .pm-icon {
+    display: inline-block;
+    flex: none;
+    vertical-align: -2px;
+  }
+
+  /* Reuses aster's own spin keyframe rather than declaring a second one, so the
+   * refresh icon and .as-spinner turn at the same rate. */
+  .pm-spin { animation: as-spin 0.7s linear infinite; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Shell — global navigation and the metric rail
+   *
+   * Not an aster component: aster ships .as-nav as a vertical sidebar, and PM
+   * has always been a top bar. The bar is canvas with one hairline underneath,
+   * so it does not read as a separate surface floating over the page.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .pm-shell {
+    position: sticky;
+    top: 0;
+    z-index: var(--as-z-nav);
+    background: var(--as-canvas);
+    border-bottom: 1px solid var(--as-rule);
+  }
+  .pm-shell__inner {
+    display: grid;
+    /* The theme control is its own cell rather than a third item in the action
+     * group: at 390px, brand + segmented + two buttons on one row squeezes the
+     * navigation until "Projects" clips. On the second row it costs nothing. */
+    grid-template-areas: "brand actions" "rail theme";
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--as-sp-2) var(--as-sp-5);
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 var(--as-sp-4) var(--as-sp-3);
+  }
+  .pm-shell__brand {
+    grid-area: brand;
+    display: flex;
+    align-items: stretch;
+    gap: var(--as-sp-4);
+    min-width: 0;
+  }
+  .pm-shell__actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+  }
+  .pm-shell__theme {
+    grid-area: theme;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  /* The one rule that reads down instead of up. At 390px the brand (PM +
+   * two tabs, ~190px) and two labelled buttons (~175px) do not both fit on the
+   * top row, and the row that loses is navigation. So the controls drop their
+   * labels and become square, using aster's own --as-px hook rather than a
+   * second padding value.
+   *
+   * Written as max-width because the labelled form is the default the rest of
+   * the file builds up to; expressing it mobile-first would mean restating
+   * .as-btn--sm's padding token at the breakpoint, which is a copy that can go
+   * stale. */
+  @media (max-width: 899px) {
+    .pm-shell__actions .as-btn { --as-px: 0; width: var(--as-h); }
+    /* Hidden from sight, not from the accessibility tree. The label *is* the
+     * button's accessible name; display:none here would leave an unnamed icon,
+     * and an aria-label duplicating it would be a second string to keep in
+     * step with the first. */
+    .pm-shell__actions .pm-btn-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  .pm-wordmark {
+    display: flex;
+    align-items: center;
+    font-family: var(--as-font-serif);
+    font-size: var(--as-t-xl);
+    font-weight: var(--as-fw-semibold);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  .pm-nav {
+    display: flex;
+    align-items: stretch;
+    gap: var(--as-sp-1);
+  }
+  /* The active tab is marked by an ink rule, not by a filled pill. A filled tab
+   * would be the darkest thing on screen and outweigh the primary action. */
+  .pm-nav__link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--as-sp-3);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-md);
+    text-decoration: none;
+    transition: color var(--as-dur-fast) var(--as-ease-out);
+  }
+  .pm-nav__link:hover { color: var(--as-ink-1); }
+  .pm-nav__link[aria-current="page"] {
+    color: var(--as-ink-1);
+    border-bottom-color: var(--as-accent);
+    font-weight: var(--as-fw-medium);
+  }
+
+  /* Metric rail. Counts are mono and tabular so the row cannot jitter as the
+   * poll updates; only `need attention` is allowed to take a hue, and only
+   * when it is non-zero — a zero in danger ink would be an alarm about nothing. */
+  .pm-rail {
+    grid-area: rail;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as-sp-1) var(--as-sp-5);
+    min-width: 0;
+  }
+  .pm-rail__label {
+    color: var(--as-ink-4);
+    font-size: var(--as-t-2xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .pm-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--as-sp-1);
+    color: var(--as-ink-3);
+    font-size: var(--as-t-xs);
+    white-space: nowrap;
+  }
+  .pm-metric__value {
+    color: var(--as-ink-1);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-md);
+    font-variant-numeric: tabular-nums;
+  }
+  .pm-metric.is-attention .pm-metric__value { color: var(--as-danger-ink); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Page frame
+   * ───────────────────────────────────────────────────────────────────────*/
+  .pm-main {
+    display: grid;
+    /* An auto grid track is max-content sized, so the un-wrapped width of the
+     * filter row would set the page width and push everything past 390px.
+     * minmax(0, 1fr) lets the track shrink and the row wrap instead. */
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--as-sp-8);
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: var(--as-sp-6) var(--as-sp-4) var(--as-sp-12);
+  }
+  .pm-page-head { display: grid; gap: var(--as-sp-2); }
+  .pm-page-head p {
+    max-width: 74ch;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-md);
+  }
+  .pm-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-sp-4); }
+  .pm-footnote {
+    color: var(--as-ink-4);
+    font-size: var(--as-t-xs);
+    text-align: center;
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Processes · entrance application card
+   *
+   * The one place in PM where content — a product screenshot — is on screen.
+   * Chroma zero exists for exactly this: the shot is the only coloured thing
+   * in the frame, so the card chrome must not compete with it.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .pm-apps { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-sp-4); }
+
+  .pm-app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-lg);
+    overflow: hidden;
+    background: var(--as-canvas);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color var(--as-dur-fast) var(--as-ease-out);
+  }
+  .pm-app:hover { border-color: var(--as-line-strong); }
+  .pm-app.is-unavailable { opacity: 0.72; }
+
+  /* Media never follows the theme (--as-media). Product shots are drawn on
+   * white and often carry transparency; a themed backing loses them in dark. */
+  .pm-app__media {
+    display: block;
+    aspect-ratio: 4 / 3;
+    background: var(--as-media);
+    border-bottom: 1px solid var(--as-rule);
+    overflow: hidden;
+  }
+  .pm-app__media img { width: 100%; height: 100%; object-fit: cover; }
+  /* No registered artwork. Drawn on the media surface, not the theme surface,
+   * so the fallback occupies the same visual slot as a real screenshot. */
+  .pm-app__placeholder {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--as-sp-2);
+    height: 100%;
+    color: #9e9e9e;
+    font-size: var(--as-t-sm);
+  }
+
+  .pm-app__body {
+    display: grid;
+    align-content: start;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-4);
+  }
+  .pm-app__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--as-sp-3);
+  }
+  .pm-app__path {
+    display: block;
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+  }
+  .pm-app__title { margin-top: 2px; font-size: var(--as-t-xl); }
+  .pm-app__desc {
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+    line-height: var(--as-lh-relaxed);
+  }
+  /* Narrow on purpose: at three cards across 1440 the body is ~315px, and a
+   * badge column any wider forces the serif title onto two lines. Badges stack;
+   * the title never wraps. */
+  .pm-app__tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--as-sp-1);
+    max-width: 104px;
+  }
+  .pm-app__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--as-sp-3);
+    padding-top: var(--as-sp-3);
+    border-top: 1px solid var(--as-rule);
+    font-size: var(--as-t-sm);
+  }
+  .pm-app__open { display: inline-flex; align-items: center; gap: var(--as-sp-2); }
+  .pm-app__foot .as-muted { font-size: var(--as-t-sm); }
+
+  /* Port · PID · Started. Three countables, so the whole strip is mono.
+   * Sized to content rather than in thirds — a port is 5 characters and a
+   * timestamp is 12, and equal columns ellipsise the timestamp first. */
+  .pm-facts {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: var(--as-sp-4);
+    padding-top: var(--as-sp-3);
+    border-top: 1px solid var(--as-rule);
+  }
+  .pm-facts > div { min-width: 0; }
+  .pm-facts dt {
+    color: var(--as-ink-4);
+    font-size: var(--as-t-2xs);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .pm-facts dd {
+    margin: 3px 0 0;
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xs);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Projects · filter bar
+   *
+   * Native <select> cannot be themed, cannot show a facet count, and cannot
+   * report multi-selection. aster replaces it outright, and this is the screen
+   * that needed it: five controls in a row where an unstyled OS widget would be
+   * the only chromatic, square-cornered thing on the page.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .pm-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--as-sp-3);
+    padding-bottom: var(--as-sp-4);
+    border-bottom: 1px solid var(--as-rule);
+  }
+  .pm-filters__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as-sp-2);
+  }
+  .pm-filters__row .as-search { flex: 1 1 220px; max-width: 320px; }
+
+  /* The popup is anchored, not portalled. Safe here because the filter bar has
+   * no `overflow: auto` ancestor to clip it; anywhere else, portal it. */
+  .pm-select { position: relative; }
+  .pm-select__popup {
+    position: absolute;
+    top: calc(100% + var(--as-sp-1));
+    left: 0;
+  }
+  .pm-filters__result {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--as-sp-4);
+    min-height: 26px;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+  }
+  .pm-filters__result strong {
+    color: var(--as-ink-1);
+    font-family: var(--as-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--as-fw-medium);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Projects · identity, changes, portfolio table
+   * ───────────────────────────────────────────────────────────────────────*/
+  .pm-identity-link { text-decoration: none; }
+  .pm-identity {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-3);
+    min-width: 0;
+    text-decoration: none;
+  }
+  /* A monogram, not an avatar: aster's .as-avatar is a filled circle for people.
+   * A project is a box with a hairline, which is the system's container shape. */
+  .pm-monogram {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-sm);
+    color: var(--as-ink-3);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xs);
+  }
+  .pm-identity__name {
+    display: block;
+    font-size: var(--as-t-md);
+    font-weight: var(--as-fw-medium);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pm-identity__path {
+    display: block;
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+  }
+  .pm-summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin-top: var(--as-sp-2);
+    overflow: hidden;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-xs);
+    line-height: var(--as-lh-relaxed);
+  }
+
+  /* One badge per active change, id left and task ratio right. At two or more
+   * they stack into a fixed column so a long id cannot push the ratio out of
+   * alignment down the row. */
+  /* min-width:0 because this sits inside a flex <dd> on the mobile card, and a
+   * flex item's default min-width:auto lets long change ids push past 390px. */
+  .pm-changes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--as-sp-1);
+    min-width: 0;
+  }
+  .pm-changes__count {
+    font-size: var(--as-t-sm);
+    font-weight: var(--as-fw-medium);
+  }
+  .pm-change-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--as-sp-2);
+    max-width: min(240px, 100%);
+    padding: 2px var(--as-sp-2) 2px var(--as-sp-3);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    font-size: var(--as-t-2xs);
+  }
+  .pm-change-chip__id {
+    min-width: 0;
+    color: var(--as-ink-3);
+    font-family: var(--as-font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pm-changes__more {
+    padding-left: var(--as-sp-3);
+    color: var(--as-ink-4);
+    font-size: var(--as-t-2xs);
+  }
+  .pm-change-chip__ratio {
+    flex-shrink: 0;
+    color: var(--as-ink-1);
+    font-family: var(--as-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pm-portfolio td { vertical-align: top; }
+  .pm-portfolio .pm-cell-stack {
+    display: grid;
+    justify-items: start;
+    gap: var(--as-sp-1);
+  }
+  .pm-cell-note { color: var(--as-ink-4); font-size: var(--as-t-2xs); }
+  .pm-cell-note--mono {
+    display: block;
+    max-width: 150px;
+    font-family: var(--as-font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* A wrapped timestamp reads as two facts. There is room for it on one line at
+   * every width this table is shown at, so it takes the room. */
+  .pm-portfolio .pm-col-updated { white-space: nowrap; }
+
+  /* Mobile projection of the portfolio table. */
+  .pm-project-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-sp-3); }
+  .pm-project-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-lg);
+    color: inherit;
+    text-decoration: none;
+  }
+  /* aster's .as-dl gives the value column `1fr`, whose implicit min is
+   * max-content — so one long stack string or change id sets the card's width.
+   * minmax(0, 1fr) lets it wrap instead. Layout only; the hairline rows and the
+   * label column are untouched. */
+  .pm-project-card .as-dl {
+    grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
+  }
+  .pm-project-card__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--as-sp-3);
+    padding-top: var(--as-sp-3);
+    border-top: 1px solid var(--as-rule);
+    font-size: var(--as-t-2xs);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Project detail
+   * ───────────────────────────────────────────────────────────────────────*/
+  .pm-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-sp-6); }
+  .pm-detail__head { display: grid; gap: var(--as-sp-3); }
+  .pm-detail__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as-sp-3);
+  }
+  .pm-detail__title h1 { font-size: var(--as-t-4xl); }
+  .pm-detail__lead {
+    max-width: 74ch;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-lg);
+    line-height: var(--as-lh-relaxed);
+  }
+  .pm-detail__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as-sp-1) var(--as-sp-4);
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+  }
+  .pm-detail__meta strong {
+    color: var(--as-ink-1);
+    font-family: var(--as-font-mono);
+    font-weight: var(--as-fw-normal);
+  }
+  .pm-detail__cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-sp-5); align-items: start; }
+  .pm-detail__column { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-sp-5); align-content: start; }
+
+  /* aster's .as-stats flows as a single row. Four PM facts at 390px get 89px
+   * each, which "Effective root" plus its badge cannot fit — so the strip is a
+   * 2×2 grid below the breakpoint and only becomes a row on desktop. Layout
+   * only: the 1px-gap-over-hairline trick that draws the grid is untouched. */
+  .pm-detail .as-stats {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .pm-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--as-sp-4);
+    padding: var(--as-sp-5);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-xl);
+  }
+  .pm-panel__head { display: grid; gap: var(--as-sp-1); }
+  .pm-panel__head p { color: var(--as-ink-3); font-size: var(--as-t-sm); }
+  .pm-panel__title {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    font-size: var(--as-t-xl);
+  }
+  .pm-panel__lead {
+    font-size: var(--as-t-lg);
+    line-height: var(--as-lh-relaxed);
+  }
+  .pm-panel__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as-sp-2);
+    margin-top: calc(var(--as-sp-4) * -1 + var(--as-sp-1));
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+  }
+  .pm-subdl { margin-top: var(--as-sp-2); }
+  .pm-stat-text {
+    margin-top: 2px;
+    font-size: var(--as-t-lg);
+    font-weight: var(--as-fw-medium);
+  }
+  .pm-stat-badge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as-sp-2);
+    margin-top: 6px;
+    min-width: 0;
+  }
+  .pm-stat-badge .as-mono {
+    font-size: var(--as-t-2xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pm-panel__note {
+    color: var(--as-ink-4);
+    font-size: var(--as-t-xs);
+    line-height: var(--as-lh-relaxed);
+  }
+  .pm-subhead {
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    font-weight: var(--as-fw-normal);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* An active change: identity, readiness, tasks, validation — then its own
+   * source timestamp on a ruled foot, because freshness is a claim about the
+   * file on disk and not about the change. */
+  .pm-change {
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-lg);
+  }
+  .pm-change__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--as-sp-4);
+    padding: var(--as-sp-4);
+  }
+  .pm-change__id {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as-sp-2);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-md);
+    font-weight: var(--as-fw-medium);
+    word-break: break-all;
+  }
+  .pm-change__schema {
+    margin-top: 4px;
+    color: var(--as-ink-4);
+    font-size: var(--as-t-2xs);
+  }
+  .pm-change__outcome { margin-top: var(--as-sp-2); font-size: var(--as-t-sm); }
+  .pm-change__tasks { margin-top: 6px; font-size: var(--as-t-md); }
+  .pm-change__validation { margin-top: 6px; }
+  .pm-change__foot {
+    padding: var(--as-sp-2) var(--as-sp-4);
+    border-top: 1px solid var(--as-rule);
+    color: var(--as-ink-4);
+    font-size: var(--as-t-2xs);
+  }
+  .pm-change__diagnostics {
+    padding: var(--as-sp-3);
+    border-top: 1px solid var(--as-rule);
+  }
+  .pm-readiness { display: flex; flex-wrap: wrap; gap: var(--as-sp-1); }
+
+  .pm-list {
+    display: grid;
+    padding-left: 0;
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-lg);
+    list-style: none;
+  }
+  .pm-list > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--as-sp-2) var(--as-sp-4);
+    padding: var(--as-sp-3) var(--as-sp-4);
+    border-bottom: 1px solid var(--as-rule);
+    list-style: none;
+  }
+  .pm-list > li:last-child { border-bottom: 0; }
+  .pm-list__id {
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-sm);
+    word-break: break-all;
+  }
+  .pm-list__stack { display: grid; gap: var(--as-sp-2); width: 100%; }
+  .pm-list__row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--as-sp-3);
+  }
+
+  /* The dense tables have a card projection below 900px. Both forms are in the
+   * DOM and CSS picks one, rather than a JS width listener that would have to
+   * re-render on every resize tick. */
+  .pm-desktop-only { display: none; }
+
+  .pm-services { display: grid; padding-left: 0; list-style: none; }
+  .pm-services > li {
+    display: grid;
+    gap: var(--as-sp-1);
+    padding: var(--as-sp-3) 0;
+    border-bottom: 1px solid var(--as-rule);
+    list-style: none;
+  }
+  .pm-services > li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .pm-services__id {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    font-size: var(--as-t-sm);
+    font-weight: var(--as-fw-medium);
+  }
+  .pm-services__dir {
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+  }
+  .pm-services__stack { color: var(--as-ink-3); font-size: var(--as-t-xs); }
+  .pm-services__port { font-size: var(--as-t-2xs); }
+  .pm-list__note {
+    display: block;
+    color: var(--as-ink-4);
+    font-size: var(--as-t-2xs);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Diagnostics
+   *
+   * Reuses .as-alert rather than inventing a panel: a diagnostic is an alert
+   * that happens to arrive in a list. Severity picks the aster modifier, which
+   * is the only place the screen is allowed to introduce hue.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .pm-diagnostics { display: grid; gap: var(--as-sp-2); }
+  .pm-diagnostics__list {
+    display: grid;
+    gap: var(--as-sp-2);
+    padding-left: 0;
+    list-style: none;
+  }
+  .pm-diagnostic {
+    display: flex;
+    gap: var(--as-sp-2);
+    font-size: var(--as-t-sm);
+  }
+  .pm-diagnostic__code {
+    flex-shrink: 0;
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xs);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Empty · loading · not found
+   * ───────────────────────────────────────────────────────────────────────*/
+  .pm-empty-wrap { display: grid; place-items: center; padding: var(--as-sp-10) 0; }
+  .pm-empty-wrap .as-empty { width: 100%; max-width: 460px; }
+
+  .pm-notfound {
+    display: grid;
+    place-items: center;
+    min-height: 100%;
+    padding: var(--as-sp-12) var(--as-sp-4);
+  }
+  .pm-notfound__card {
+    display: grid;
+    gap: var(--as-sp-4);
+    justify-items: center;
+    max-width: 420px;
+    padding: var(--as-sp-8);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-xl);
+    text-align: center;
+  }
+  .pm-notfound__actions { display: flex; gap: var(--as-sp-2); }
+  .pm-notfound__eyebrow {
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .pm-skeleton-card {
+    display: grid;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-lg);
+  }
+  .pm-skeleton-rows { display: grid; gap: 1px; background: var(--as-rule); }
+  .pm-skeleton-rows > * { background: var(--as-canvas); padding: var(--as-sp-4); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Desktop — the single layout switch
+   * ───────────────────────────────────────────────────────────────────────*/
+  @media (min-width: 900px) {
+    .pm-shell__inner {
+      grid-template-areas: "brand rail theme actions";
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      min-height: 56px;
+      padding: 0 var(--as-sp-8);
+    }
+    .pm-shell__brand { gap: var(--as-sp-6); }
+    .pm-rail { justify-content: flex-end; }
+    .pm-shell__theme {
+      padding-left: var(--as-sp-5);
+      border-left: 1px solid var(--as-rule);
+    }
+
+    .pm-main { padding: var(--as-sp-8) var(--as-sp-8) var(--as-sp-16); }
+
+    .pm-desktop-only { display: block; }
+    .pm-mobile-only { display: none; }
+
+    .pm-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pm-app { grid-template-columns: minmax(110px, 0.36fr) minmax(0, 1fr); }
+    .pm-app__media {
+      aspect-ratio: auto;
+      border-bottom: 0;
+      border-right: 1px solid var(--as-rule);
+    }
+
+    .pm-change__grid {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) auto auto;
+      align-items: start;
+    }
+
+    .pm-detail .as-stats {
+      grid-auto-flow: column;
+      grid-template-columns: none;
+    }
+
+    .pm-detail__cols {
+      grid-template-columns: minmax(0, 1.85fr) minmax(300px, 0.9fr);
+    }
+    .pm-detail__column--aside { position: sticky; top: var(--as-sp-8); }
+
+    .pm-services > li {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--as-sp-4);
+    }
+  }
+}

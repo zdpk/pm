@@ -1,0 +1,139 @@
+<!-- @dsCard group="Shell" viewport="1280x900" name="C-01 · 셸 · 메트릭 레일" subtitle="상단 내비게이션 · 폴링 컨트롤 · 테마" -->
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>C-01 · 셸 · 메트릭 레일 — PM dashboard on aster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body class="card">
+<header class="card-head">
+  <span class="card-id">C-01</span>
+  <h2>C-01 · 셸 · 메트릭 레일</h2>
+  <p>aster는 세로 사이드바(.as-nav)만 제공하고 PM은 처음부터 상단 바입니다. 바는 canvas 위에 헤어라인 하나로 얹히므로 페이지 위에 떠 있는 별개의 면으로 읽히지 않습니다. 활성 탭은 채워진 pill이 아니라 잉크 밑줄로 표시합니다 — 채워진 탭은 화면에서 가장 진한 요소가 되어 주 액션보다 무거워집니다.</p>
+</header>
+<div class="doc-stack">
+  <div>
+    <p class="doc-mode">light</p>
+    <div class="doc-stage as-light">
+
+    <p class="doc-cap">desktop</p>
+    <div style="border:1px solid var(--as-line);border-radius:var(--as-r-lg);overflow:hidden">
+      <header class="pm-shell" style="position:static">
+        <div class="pm-shell__inner" style="padding:0 var(--as-sp-4)">
+          <div class="pm-shell__brand">
+            <a class="pm-wordmark" href="#">PM</a>
+            <nav class="pm-nav">
+              <a class="pm-nav__link" href="#" aria-current="page">Processes</a>
+              <a class="pm-nav__link" href="#">Projects</a>
+            </nav>
+          </div>
+          <div class="pm-rail">
+            <span class="pm-rail__label">Process fleet</span>
+            <span class="pm-metric"><span class="pm-metric__value">5</span> background</span>
+            <span class="pm-metric"><span class="pm-metric__value">1</span> foreground</span>
+            <span class="pm-metric is-attention"><span class="pm-metric__value">1</span> need attention</span>
+          </div>
+          <div class="pm-shell__theme"><div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="true" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div></div>
+          <div class="pm-shell__actions">
+            <button class="as-btn as-btn--secondary as-btn--sm"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="4" height="18" rx="1"/><rect x="6" y="3" width="4" height="18" rx="1"/></svg><span class="pm-btn-label">Pause</span></button>
+            <button class="as-btn as-btn--secondary as-btn--sm"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span class="pm-btn-label">Refresh</span></button>
+          </div>
+        </div>
+      </header>
+    </div>
+    <p class="doc-cap">paused · loading</p>
+    <div class="doc-row">
+      <button class="as-btn as-btn--secondary as-btn--sm" aria-pressed="true"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l14 9-14 9z"/></svg><span class="pm-btn-label">Resume</span></button>
+      <button class="as-btn as-btn--secondary as-btn--sm" disabled><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span class="pm-btn-label">Refresh</span></button>
+      <span class="as-skeleton" style="width:74px;height:12px"></span>
+      <span class="as-skeleton" style="width:88px;height:12px"></span>
+    </div>
+    <p class="doc-cap">theme — system / light / dark</p>
+    <div class="doc-row" style="gap:var(--as-sp-4)">
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="true" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="false" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="true" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="false" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="true" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div>
+    <p class="doc-mode">dark</p>
+    <div class="doc-stage as-dark">
+
+    <p class="doc-cap">desktop</p>
+    <div style="border:1px solid var(--as-line);border-radius:var(--as-r-lg);overflow:hidden">
+      <header class="pm-shell" style="position:static">
+        <div class="pm-shell__inner" style="padding:0 var(--as-sp-4)">
+          <div class="pm-shell__brand">
+            <a class="pm-wordmark" href="#">PM</a>
+            <nav class="pm-nav">
+              <a class="pm-nav__link" href="#" aria-current="page">Processes</a>
+              <a class="pm-nav__link" href="#">Projects</a>
+            </nav>
+          </div>
+          <div class="pm-rail">
+            <span class="pm-rail__label">Process fleet</span>
+            <span class="pm-metric"><span class="pm-metric__value">5</span> background</span>
+            <span class="pm-metric"><span class="pm-metric__value">1</span> foreground</span>
+            <span class="pm-metric is-attention"><span class="pm-metric__value">1</span> need attention</span>
+          </div>
+          <div class="pm-shell__theme"><div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="true" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div></div>
+          <div class="pm-shell__actions">
+            <button class="as-btn as-btn--secondary as-btn--sm"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="4" height="18" rx="1"/><rect x="6" y="3" width="4" height="18" rx="1"/></svg><span class="pm-btn-label">Pause</span></button>
+            <button class="as-btn as-btn--secondary as-btn--sm"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span class="pm-btn-label">Refresh</span></button>
+          </div>
+        </div>
+      </header>
+    </div>
+    <p class="doc-cap">paused · loading</p>
+    <div class="doc-row">
+      <button class="as-btn as-btn--secondary as-btn--sm" aria-pressed="true"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l14 9-14 9z"/></svg><span class="pm-btn-label">Resume</span></button>
+      <button class="as-btn as-btn--secondary as-btn--sm" disabled><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span class="pm-btn-label">Refresh</span></button>
+      <span class="as-skeleton" style="width:74px;height:12px"></span>
+      <span class="as-skeleton" style="width:88px;height:12px"></span>
+    </div>
+    <p class="doc-cap">theme — system / light / dark</p>
+    <div class="doc-row" style="gap:var(--as-sp-4)">
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="true" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="false" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="true" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="false" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="true" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+<ul class="doc-notes"><li>카운트는 mono · tabular-nums입니다. 폴링이 5초마다 값을 바꾸는데 비례폭 숫자면 그때마다 줄 전체가 흔들립니다.</li><li><code>need attention</code>만 색조를 허용하고, 그것도 0이 아닐 때뿐입니다. 0을 danger 잉크로 칠하면 아무 일도 없는데 경보를 울리는 셈입니다.</li><li>메트릭이 아직 없는 동안에는 <code>.as-skeleton</code> 세 줄이 자리를 지킵니다. 셸 높이가 로딩 전후로 달라지지 않습니다.</li><li>390px에서는 Pause·Refresh가 라벨을 버리고 정사각형이 됩니다 — 브랜드(190px)와 라벨 버튼 두 개(175px)가 한 줄에 들어가지 않고, 밀리는 쪽이 내비게이션이기 때문입니다. 라벨은 <code>display:none</code>이 아니라 시각적으로만 감춰지므로 버튼의 접근 가능한 이름은 그대로 'Pause'·'Refresh'입니다 — <code>aria-label</code>로 이름을 한 번 더 적으면 같은 문자열을 두 곳에서 관리하게 됩니다.</li><li>테마 컨트롤은 액션 그룹에 끼지 않고 자기 그리드 칸을 갖습니다. 390px에서 브랜드 + 세그먼트 + 버튼 둘을 한 줄에 놓으면 내비게이션의 'Projects'가 잘립니다. 모바일에서는 레일과 같은 줄, 데스크톱에서는 액션 왼쪽입니다.</li><li><code>system</code>이 기본값인 이유는 그것이 <strong>재정의의 부재</strong>이기 때문입니다. aster의 <code>light-dark()</code>가 이미 OS를 따르므로, 토글은 사용자가 OS를 거스르려 할 때만 <code>data-theme</code>을 씁니다. 두 프레임 세트(light/dark)는 이 축의 양끝입니다.</li></ul>
+</body></html>

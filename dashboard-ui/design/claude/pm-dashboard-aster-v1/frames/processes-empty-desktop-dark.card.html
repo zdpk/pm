@@ -1,0 +1,55 @@
+<!-- @dsCard group="Processes" viewport="1440x1000" name="프로세스 없음 · desktop · dark" subtitle="#/processes · PM이 띄운 것이 하나도 없음 · 1440×1000" -->
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Processes · 프로세스 없음 — PM dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body style="min-height:1000px">
+<header class="pm-shell">
+  <div class="pm-shell__inner">
+    <div class="pm-shell__brand">
+      <a class="pm-wordmark" href="#/processes" aria-label="PM dashboard home">PM</a>
+      <nav class="pm-nav" aria-label="Dashboard views">
+        <a class="pm-nav__link" href="#/processes" aria-current="page">Processes</a>
+        <a class="pm-nav__link" href="#/projects">Projects</a>
+      </nav>
+    </div>
+    <div class="pm-rail" aria-label="Process fleet summary">
+      <span class="pm-rail__label">Process fleet</span>
+        <span class="pm-metric"><span class="pm-metric__value">0</span> background</span>
+        <span class="pm-metric"><span class="pm-metric__value">0</span> foreground</span>
+        <span class="pm-metric is-attention"><span class="pm-metric__value">0</span> need attention</span>
+    </div>
+    <div class="pm-shell__theme">
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="true" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+    </div>
+    <div class="pm-shell__actions">
+      <button class="as-btn as-btn--secondary as-btn--sm" aria-pressed="false">
+        <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="4" height="18" rx="1"/><rect x="6" y="3" width="4" height="18" rx="1"/></svg><span class="pm-btn-label">Pause</span>
+      </button>
+      <button class="as-btn as-btn--secondary as-btn--sm">
+        <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span class="pm-btn-label">Refresh</span>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="pm-main">
+  <h1 class="as-sr-only" id="page-title">Processes</h1>
+  <div class="pm-empty-wrap">
+      <div class="as-empty">
+        <svg class="pm-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+        <h1 class="as-empty__title" id="page-title">No PM processes are running</h1>
+        <p class="as-empty__hint">Start an application through PM and it will appear here automatically.</p>
+        
+      </div>
+    </div>
+</main>
+</body></html>

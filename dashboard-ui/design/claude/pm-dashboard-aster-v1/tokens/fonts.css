@@ -1,0 +1,15 @@
+/* aster · fonts
+ *
+ * Optional. Pulls the three faces from Google Fonts, which is the quickest way
+ * to see the system as intended — a demo page, a prototype, a static file.
+ *
+ *     @import "aster/fonts.css";
+ *
+ * Do NOT use this in a production Next app. It costs a render-blocking request
+ * to a third party and it breaks under a strict CSP. Use next/font/google
+ * instead, which self-hosts the files and preloads them; see the README.
+ *
+ * Weights match the --as-fw-* scale: 400 / 500 / 600 / 700. Monospace only
+ * ever carries ids and figures, so it ships 400 and 500.
+ */
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");

@@ -1,6 +1,5 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import { readdir } from 'node:fs/promises'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -14,7 +13,6 @@ export default defineConfig({
   base: '/assets/dashboard/',
   plugins: [
     react(),
-    tailwindcss(),
     {
       name: 'verify-embedded-dashboard-assets',
       apply: 'build',

@@ -1,0 +1,85 @@
+<!-- @dsCard group="Semantics" viewport="1280x900" name="C-03 · 프로세스 상태 · 모드" subtitle="running · stale · route_missing · route_mismatch" -->
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>C-03 · 프로세스 상태 · 모드 — PM dashboard on aster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body class="card">
+<header class="card-head">
+  <span class="card-id">C-03</span>
+  <h2>C-03 · 프로세스 상태 · 모드</h2>
+  <p>프로세스 상태는 두 축이 겹쳐 있습니다 — 살아 있는가(running/stale)와 라우트가 맞는가(route_missing/route_mismatch). 배지 하나에 접으면 '실행 중이지만 라우트가 없음'을 말할 수 없으므로 두 개를 나란히 둡니다. 모드(background/foreground)는 상태가 아니라 분류이므로 색을 갖지 않습니다.</p>
+</header>
+<div class="doc-pair">
+  <div>
+    <p class="doc-mode">light</p>
+    <div class="doc-stage as-light">
+
+    <p class="doc-cap">card — 배지, 오른쪽 정렬 랩</p>
+    <div class="doc-col">
+      <div class="pm-app__tags" style="max-width:none;justify-content:flex-start">
+        <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+        <span class="as-badge">Background</span>
+      </div>
+      <div class="pm-app__tags" style="max-width:none;justify-content:flex-start">
+        <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+        <span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Route missing</span>
+        <span class="as-badge">Background</span>
+      </div>
+      <div class="pm-app__tags" style="max-width:none;justify-content:flex-start">
+        <span class="as-badge">Stopped</span>
+        <span class="as-badge">Foreground</span>
+      </div>
+    </div>
+    <p class="doc-cap">table — 점 하나짜리 status</p>
+    <div class="as-table-wrap">
+      <table class="as-table">
+        <thead><tr><th>Workspace / service</th><th>Status</th><th class="as-num">Port</th><th class="as-num">PID</th></tr></thead>
+        <tbody>
+          <tr><td>personal / pm / proxy</td><td><span class="as-status as-status--ok">Running</span></td><td class="as-num">8080</td><td class="as-num">47901</td></tr>
+          <tr><td>prod / korean-news / collector</td><td><span class="as-status as-status--ok">Running</span><br><span class="as-status as-status--danger">Route missing</span></td><td class="as-num">—</td><td class="as-num">48402</td></tr>
+          <tr><td>prod / topclass / front</td><td><span class="as-status">Stopped</span></td><td class="as-num">—</td><td class="as-num">46118</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </div>
+  </div>
+  <div>
+    <p class="doc-mode">dark</p>
+    <div class="doc-stage as-dark">
+
+    <p class="doc-cap">card — 배지, 오른쪽 정렬 랩</p>
+    <div class="doc-col">
+      <div class="pm-app__tags" style="max-width:none;justify-content:flex-start">
+        <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+        <span class="as-badge">Background</span>
+      </div>
+      <div class="pm-app__tags" style="max-width:none;justify-content:flex-start">
+        <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+        <span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Route missing</span>
+        <span class="as-badge">Background</span>
+      </div>
+      <div class="pm-app__tags" style="max-width:none;justify-content:flex-start">
+        <span class="as-badge">Stopped</span>
+        <span class="as-badge">Foreground</span>
+      </div>
+    </div>
+    <p class="doc-cap">table — 점 하나짜리 status</p>
+    <div class="as-table-wrap">
+      <table class="as-table">
+        <thead><tr><th>Workspace / service</th><th>Status</th><th class="as-num">Port</th><th class="as-num">PID</th></tr></thead>
+        <tbody>
+          <tr><td>personal / pm / proxy</td><td><span class="as-status as-status--ok">Running</span></td><td class="as-num">8080</td><td class="as-num">47901</td></tr>
+          <tr><td>prod / korean-news / collector</td><td><span class="as-status as-status--ok">Running</span><br><span class="as-status as-status--danger">Route missing</span></td><td class="as-num">—</td><td class="as-num">48402</td></tr>
+          <tr><td>prod / topclass / front</td><td><span class="as-status">Stopped</span></td><td class="as-num">—</td><td class="as-num">46118</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </div>
+  </div>
+</div>
+<ul class="doc-notes"><li>카드에서는 <code>.as-badge</code>, 표에서는 <code>.as-status</code>를 씁니다. 표의 행 높이는 20px 남짓이고 배지의 테두리와 패딩이 그 안에서 격자를 만들기 때문입니다. 같은 의미, 다른 밀도.</li><li>Stopped은 색을 갖지 않습니다. 멈춤은 실패가 아니라 상태이고, 실제로 문제인 것 — 라우트 불일치 — 이 색을 독점해야 눈에 띕니다.</li><li>포트가 없는 프로세스는 <code>—</code>입니다. 빈 칸으로 두면 데이터가 없는 것인지 값이 0인 것인지 구분되지 않습니다.</li></ul>
+</body></html>

@@ -1,0 +1,65 @@
+<!-- @dsCard group="Foundations" viewport="1280x900" name="F-01 · 토큰 이관" subtitle="shadcn base-nova → aster" -->
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>F-01 · 토큰 이관 — PM dashboard on aster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body class="card">
+<header class="card-head">
+  <span class="card-id">F-01</span>
+  <h2>F-01 · 토큰 이관</h2>
+  <p>현재 대시보드는 shadcn base-nova 스타일의 웜 뉴트럴/올리브 팔레트를 씁니다. 이관은 값을 바꾸는 일이 아니라 토큰 개수를 줄이는 일입니다 — 34개 CSS 변수와 .dark 중복 블록이 aster 시맨틱 토큰으로 접히고, 사이드바·차트 토큰 13개는 쓰이지 않으므로 사라집니다.</p>
+</header>
+<div class="doc-pair">
+  <div>
+    <p class="doc-mode">light</p>
+    <div class="doc-stage as-light">
+
+    <p class="doc-cap">palette · before / after</p>
+    <div class="doc-row" style="gap:var(--as-sp-4);align-items:flex-start">
+      <div class="swatch" style="width:150px">
+        <i style="background:oklch(0.975 0.012 82)"></i><b>--background</b><span>현재 · 웜 샌드</span>
+      </div>
+      <div class="swatch" style="width:150px">
+        <i style="background:var(--as-canvas)"></i><b>--as-canvas</b><span>이후 · 채도 0</span>
+      </div>
+      <div class="swatch" style="width:150px">
+        <i style="background:oklch(0.405 0.071 129)"></i><b>--primary</b><span>현재 · 올리브</span>
+      </div>
+      <div class="swatch" style="width:150px">
+        <i style="background:var(--as-accent)"></i><b>--as-accent</b><span>이후 · 잉크</span>
+      </div>
+    </div>
+    <p class="doc-cap">mapping</p>
+    <table class="spec-table"><thead><tr><th>현재 토큰</th><th>aster</th><th>메모</th></tr></thead><tbody><tr><td><code>--background</code></td><td><code>--as-canvas</code></td><td>웜 뉴트럴 oklch(0.975 0.012 82) → 채도 0. 배경에서 색이 사라집니다.</td></tr><tr><td><code>--card</code></td><td><code>— (없음)</code></td><td>카드 면을 별도 색으로 두지 않습니다. 상자가 필요한 곳은 canvas + 헤어라인.</td></tr><tr><td><code>--foreground</code></td><td><code>--as-ink-1</code></td><td>본문 잉크.</td></tr><tr><td><code>--muted-foreground</code></td><td><code>--as-ink-3</code></td><td>보조 본문. AA 유지.</td></tr><tr><td><code>--primary</code></td><td><code>--as-accent</code></td><td>올리브 oklch(0.405 0.071 129) → 잉크. 액센트에서 색상이 제거됩니다.</td></tr><tr><td><code>--primary-foreground</code></td><td><code>--as-on-accent</code></td><td>잉크 위 텍스트.</td></tr><tr><td><code>--secondary / --accent</code></td><td><code>--as-hover · --as-active</code></td><td>면이 아니라 상호작용 알파로 대체.</td></tr><tr><td><code>--destructive</code></td><td><code>--as-danger-ink</code></td><td>유지. 의미가 있는 색.</td></tr><tr><td><code>amber-500 / amber-900</code></td><td><code>--as-warn-ink · --as-warn-surface</code></td><td>유지. 의미가 있는 색.</td></tr><tr><td><code>--border · --input</code></td><td><code>--as-line</code></td><td>고정 hex → 잉크 위 알파. 다크 전용 선언이 사라집니다.</td></tr><tr><td><code>--ring</code></td><td><code>--as-focus</code></td><td>올리브 링 → 잉크 링. 모든 면 위에서 보장되는 유일한 표시.</td></tr><tr><td><code>--radius: 0.5rem</code></td><td><code>--as-r-lg · --as-r-xl · --as-r-pill</code></td><td>컨트롤은 pill, 컨테이너만 상자.</td></tr><tr><td><code>--chart-1..5</code></td><td><code>— (없음)</code></td><td>차트 팔레트를 쓰지 않습니다. 대시보드에 차트가 없습니다.</td></tr><tr><td><code>--sidebar-*</code></td><td><code>— (없음)</code></td><td>사이드바가 없습니다. 8개 토큰이 통째로 사라집니다.</td></tr><tr><td><code>.dark 클래스</code></td><td><code>light-dark() + color-scheme</code></td><td>다크 모드 토글이 CSS 한 줄이 되고 JS가 필요 없습니다.</td></tr></tbody></table>
+    </div>
+  </div>
+  <div>
+    <p class="doc-mode">dark</p>
+    <div class="doc-stage as-dark">
+
+    <p class="doc-cap">palette · before / after</p>
+    <div class="doc-row" style="gap:var(--as-sp-4);align-items:flex-start">
+      <div class="swatch" style="width:150px">
+        <i style="background:oklch(0.975 0.012 82)"></i><b>--background</b><span>현재 · 웜 샌드</span>
+      </div>
+      <div class="swatch" style="width:150px">
+        <i style="background:var(--as-canvas)"></i><b>--as-canvas</b><span>이후 · 채도 0</span>
+      </div>
+      <div class="swatch" style="width:150px">
+        <i style="background:oklch(0.405 0.071 129)"></i><b>--primary</b><span>현재 · 올리브</span>
+      </div>
+      <div class="swatch" style="width:150px">
+        <i style="background:var(--as-accent)"></i><b>--as-accent</b><span>이후 · 잉크</span>
+      </div>
+    </div>
+    <p class="doc-cap">mapping</p>
+    <table class="spec-table"><thead><tr><th>현재 토큰</th><th>aster</th><th>메모</th></tr></thead><tbody><tr><td><code>--background</code></td><td><code>--as-canvas</code></td><td>웜 뉴트럴 oklch(0.975 0.012 82) → 채도 0. 배경에서 색이 사라집니다.</td></tr><tr><td><code>--card</code></td><td><code>— (없음)</code></td><td>카드 면을 별도 색으로 두지 않습니다. 상자가 필요한 곳은 canvas + 헤어라인.</td></tr><tr><td><code>--foreground</code></td><td><code>--as-ink-1</code></td><td>본문 잉크.</td></tr><tr><td><code>--muted-foreground</code></td><td><code>--as-ink-3</code></td><td>보조 본문. AA 유지.</td></tr><tr><td><code>--primary</code></td><td><code>--as-accent</code></td><td>올리브 oklch(0.405 0.071 129) → 잉크. 액센트에서 색상이 제거됩니다.</td></tr><tr><td><code>--primary-foreground</code></td><td><code>--as-on-accent</code></td><td>잉크 위 텍스트.</td></tr><tr><td><code>--secondary / --accent</code></td><td><code>--as-hover · --as-active</code></td><td>면이 아니라 상호작용 알파로 대체.</td></tr><tr><td><code>--destructive</code></td><td><code>--as-danger-ink</code></td><td>유지. 의미가 있는 색.</td></tr><tr><td><code>amber-500 / amber-900</code></td><td><code>--as-warn-ink · --as-warn-surface</code></td><td>유지. 의미가 있는 색.</td></tr><tr><td><code>--border · --input</code></td><td><code>--as-line</code></td><td>고정 hex → 잉크 위 알파. 다크 전용 선언이 사라집니다.</td></tr><tr><td><code>--ring</code></td><td><code>--as-focus</code></td><td>올리브 링 → 잉크 링. 모든 면 위에서 보장되는 유일한 표시.</td></tr><tr><td><code>--radius: 0.5rem</code></td><td><code>--as-r-lg · --as-r-xl · --as-r-pill</code></td><td>컨트롤은 pill, 컨테이너만 상자.</td></tr><tr><td><code>--chart-1..5</code></td><td><code>— (없음)</code></td><td>차트 팔레트를 쓰지 않습니다. 대시보드에 차트가 없습니다.</td></tr><tr><td><code>--sidebar-*</code></td><td><code>— (없음)</code></td><td>사이드바가 없습니다. 8개 토큰이 통째로 사라집니다.</td></tr><tr><td><code>.dark 클래스</code></td><td><code>light-dark() + color-scheme</code></td><td>다크 모드 토글이 CSS 한 줄이 되고 JS가 필요 없습니다.</td></tr></tbody></table>
+    </div>
+  </div>
+</div>
+<ul class="doc-notes"><li>삭제되는 토큰이 추가되는 토큰보다 많습니다. <code>src/index.css</code>의 <code>@theme inline</code> 블록 47줄과 <code>:root</code>/<code>.dark</code> 두 벌 선언이 전부 사라지고, 남는 것은 aster import 한 줄입니다.</li><li>색이 남는 자리는 셋뿐입니다 — <code>--as-ok-*</code>, <code>--as-warn-*</code>, <code>--as-danger-*</code>. 대시보드에서 색이 보이면 그것은 반드시 상태입니다.</li></ul>
+</body></html>

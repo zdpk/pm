@@ -23,8 +23,17 @@ use std::time::{Duration, Instant};
 pub(super) const HOSTNAME: &str = "pm.localhost";
 
 const DASHBOARD_SCHEMA_VERSION: u8 = 1;
-const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; \
-     form-action 'none'; frame-ancestors 'none'";
+/// The dashboard's typography comes from Google Fonts, so the two origins that
+/// serve it are the only third parties this policy admits: `fonts.googleapis.com`
+/// for the stylesheet and `fonts.gstatic.com` for the font files. Without them
+/// the browser blocks both and the dashboard silently falls back to the system
+/// stack — which is also what happens offline, by design.
+///
+/// Everything else stays shut. In particular there is no `'unsafe-inline'`:
+/// the dashboard ships no inline script or style, and a test asserts that.
+const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; img-src 'self'; script-src 'self'; \
+     style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; \
+     connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const TAILSCALE_CACHE_TTL: Duration = Duration::from_secs(10);
 const TAILSCALE_COMMAND_TIMEOUT: Duration = Duration::from_millis(500);
 const DASHBOARD_INDEX: &[u8] = include_bytes!(concat!(
@@ -1123,6 +1132,12 @@ mod tests {
         assert!(content_security_policy.contains("style-src 'self'"));
         assert!(content_security_policy.contains("connect-src 'self'"));
         assert!(!content_security_policy.contains("'unsafe-inline'"));
+        // The dashboard loads its three faces from Google Fonts. Both origins
+        // are required: the stylesheet is style-src, the woff2 files are
+        // font-src, and font-src has no fallback here because default-src is
+        // 'none'.
+        assert!(content_security_policy.contains("style-src 'self' https://fonts.googleapis.com"));
+        assert!(content_security_policy.contains("font-src https://fonts.gstatic.com"));
         let index_length = index_get.headers().get(CONTENT_LENGTH).unwrap().clone();
         let index_body = index_get.into_body().collect().await.unwrap().to_bytes();
         assert_eq!(index_body.as_ref(), DASHBOARD_INDEX);

@@ -1,0 +1,152 @@
+<!-- @dsCard group="Project detail" viewport="390x844" name="계획 없음 · mobile · dark" subtitle="#/projects/personal/pm · 변경·스펙·아카이브 모두 0 · 390×844" -->
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project detail · 계획 없음 — PM dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body style="min-height:844px">
+<header class="pm-shell">
+  <div class="pm-shell__inner">
+    <div class="pm-shell__brand">
+      <a class="pm-wordmark" href="#/processes" aria-label="PM dashboard home">PM</a>
+      <nav class="pm-nav" aria-label="Dashboard views">
+        <a class="pm-nav__link" href="#/processes">Processes</a>
+        <a class="pm-nav__link" href="#/projects" aria-current="page">Projects</a>
+      </nav>
+    </div>
+    <div class="pm-rail" aria-label="Project portfolio summary">
+      <span class="pm-rail__label">Project portfolio</span>
+        <span class="pm-metric"><span class="pm-metric__value">7</span> projects</span>
+        <span class="pm-metric"><span class="pm-metric__value">6</span> configured</span>
+        <span class="pm-metric"><span class="pm-metric__value">9</span> active changes</span>
+        <span class="pm-metric is-attention"><span class="pm-metric__value">3</span> need attention</span>
+    </div>
+    <div class="pm-shell__theme">
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="true" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+    </div>
+    <div class="pm-shell__actions">
+      <button class="as-btn as-btn--secondary as-btn--sm" aria-pressed="false">
+        <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="4" height="18" rx="1"/><rect x="6" y="3" width="4" height="18" rx="1"/></svg><span class="pm-btn-label">Pause</span>
+      </button>
+      <button class="as-btn as-btn--secondary as-btn--sm">
+        <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span class="pm-btn-label">Refresh</span>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="pm-main">
+  <div class="pm-detail">
+    <nav class="as-breadcrumb" aria-label="Breadcrumb">
+      <a href="#/projects"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Projects</a>
+      <span>/</span>
+      <span aria-current="page">aster</span>
+    </nav>
+
+    <header class="pm-detail__head">
+      <div class="pm-detail__title">
+        <h1 id="page-title">aster</h1>
+        <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span>
+      </div>
+      <p class="pm-detail__lead">A monochrome CSS design system — chroma-zero neutrals, alpha hairlines instead of panels, ink as the accent.</p>
+      <p class="pm-detail__meta">
+        <span><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg> Workspace <strong>shared</strong></span>
+        <span>Project <strong>aster</strong></span>
+        <span>Last updated <time datetime="2026-08-02T11:30:00Z">Aug 2, 2026, 8:30 PM</time></span>
+      </p>
+    </header>
+
+    <div class="as-stats">
+      <div class="as-stat"><div class="as-stat__key">Stage</div><div class="as-stat__value" style="font-size:var(--as-t-lg);font-family:var(--as-font-sans)">Operate</div></div>
+      <div class="as-stat"><div class="as-stat__key">Kind</div><div class="as-stat__value" style="font-size:var(--as-t-lg);font-family:var(--as-font-sans)">Library</div></div>
+      <div class="as-stat"><div class="as-stat__key">PRD</div><div style="margin-top:6px"><span class="as-badge">Not Configured</span> <span class="as-mono as-quiet" style="font-size:var(--as-t-2xs)"></span></div></div>
+      <div class="as-stat"><div class="as-stat__key">Effective root</div><div style="margin-top:6px"><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Available</span></div></div>
+    </div>
+
+    <div class="pm-detail__cols">
+      <div class="pm-detail__column">
+        <section class="pm-panel" aria-labelledby="brief-title">
+      <div class="pm-panel__head">
+        <h2 id="brief-title" style="font-size:var(--as-t-xl)"><svg class="pm-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> Product brief</h2>
+        <p>Durable product intent and its canonical PRD pointer.</p>
+      </div>
+      <p style="font-size:var(--as-t-lg);line-height:var(--as-lh-relaxed)">A monochrome CSS design system — chroma-zero neutrals, alpha hairlines instead of panels, ink as the accent.</p>
+      <dl class="as-dl">
+        <dt>Descriptor</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Configured</span></dd>
+        <dt>Source</dt><dd>Product Descriptor</dd>
+        <dt>Lifecycle</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span></dd>
+        <dt>PRD state</dt><dd><span class="as-badge">Not Configured</span></dd>
+        <dt>PRD path</dt><dd><span class="as-mono" style="font-size:var(--as-t-xs)">Not configured</span></dd>
+        <dt>PRD updated</dt><dd><span class="as-quiet">Not available</span></dd>
+      </dl>
+    </section>
+
+        <section class="pm-panel" aria-labelledby="changes-title">
+          <div class="pm-panel__head">
+            <h2 id="changes-title" style="font-size:var(--as-t-xl)"><svg class="pm-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/></svg> Active changes</h2>
+            <p><span class="as-badge">Not Configured</span> No planning provider configured</p>
+          </div>
+          <div class="as-empty">
+            <p class="as-empty__title">No active changes</p>
+            <p class="as-empty__hint">Planning is not configured for this project.</p>
+          </div>
+        </section>
+
+        <section class="pm-panel" aria-labelledby="specs-title">
+          <div class="pm-panel__head">
+            <h2 id="specs-title" style="font-size:var(--as-t-xl)"><svg class="pm-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m3 15 2 2 4-4"/></svg> Current specs</h2>
+            <p>Current capability contracts discovered from the planning provider.</p>
+          </div>
+          <div class="as-empty"><p class="as-empty__title">No current specs are available.</p></div>
+        </section>
+
+        <section class="pm-panel" aria-labelledby="archived-title">
+          <div class="pm-panel__head">
+            <h2 id="archived-title" style="font-size:var(--as-t-xl)"><svg class="pm-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg> Archived changes</h2>
+            <p>0 archived changes recorded.</p>
+          </div>
+          <div class="as-empty"><p class="as-empty__title">No archived changes are available.</p></div>
+        </section>
+      </div>
+
+      <div class="pm-detail__column pm-detail__column--aside">
+        <section class="pm-panel" aria-labelledby="stack-title">
+      <div class="pm-panel__head">
+        <h2 id="stack-title" style="font-size:var(--as-t-xl)"><svg class="pm-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m6.08 10.37-3.48 1.6a1 1 0 0 0 0 1.81l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9a1 1 0 0 0 0-1.83l-3.48-1.59"/></svg> Stack and standards</h2>
+        <p>Recorded technical configuration and available PM guidance.</p>
+      </div>
+      <dl class="as-dl">
+        <dt>Profile</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Configured</span></dd>
+        <dt>Source</dt><dd>Project Yaml</dd>
+        <dt>Language</dt><dd>CSS</dd>
+        <dt>Framework</dt><dd>Service-specific</dd>
+        <dt>Config</dt><dd><span class="as-mono">v1</span></dd>
+        <dt>Updated</dt><dd><time datetime="2026-08-02T11:30:00Z">Aug 2, 2026, 8:30 PM</time></dd>
+      </dl>
+      <div>
+        <p class="pm-subhead">Standards references</p>
+        <dl class="as-dl" style="margin-top:var(--as-sp-2)">
+          <dt>PM guide</dt><dd><span class="as-quiet">Not recorded</span></dd>
+          <dt>Repo spec</dt><dd><span class="as-quiet">Not recorded</span></dd>
+        </dl>
+        <p class="pm-panel__note" style="margin-top:var(--as-sp-3)">Availability and recorded application are shown separately; they are not a standards-compliance claim.</p>
+      </div>
+      <div>
+        <p class="pm-subhead">Services (0)</p>
+        <p class="as-quiet" style="margin-top:var(--as-sp-2);font-size:var(--as-t-sm)">No service-level technical profile is available.</p>
+      </div>
+    </section>
+      </div>
+    </div>
+
+    <p class="pm-footnote">Latest recognized source update: Aug 2, 2026, 8:30 PM. This view is read-only and does not infer merged, deployed, or released state.</p>
+  </div>
+</main>
+</body></html>

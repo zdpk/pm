@@ -1,0 +1,229 @@
+<!-- @dsCard group="Processes" viewport="390x844" name="기본 · mobile · dark" subtitle="#/processes · 프론트엔드 3 · 보조 프로세스 3 · 390×844" -->
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Processes · 기본 — PM dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body style="min-height:844px">
+<header class="pm-shell">
+  <div class="pm-shell__inner">
+    <div class="pm-shell__brand">
+      <a class="pm-wordmark" href="#/processes" aria-label="PM dashboard home">PM</a>
+      <nav class="pm-nav" aria-label="Dashboard views">
+        <a class="pm-nav__link" href="#/processes" aria-current="page">Processes</a>
+        <a class="pm-nav__link" href="#/projects">Projects</a>
+      </nav>
+    </div>
+    <div class="pm-rail" aria-label="Process fleet summary">
+      <span class="pm-rail__label">Process fleet</span>
+        <span class="pm-metric"><span class="pm-metric__value">5</span> background</span>
+        <span class="pm-metric"><span class="pm-metric__value">1</span> foreground</span>
+        <span class="pm-metric is-attention"><span class="pm-metric__value">1</span> need attention</span>
+    </div>
+    <div class="pm-shell__theme">
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="true" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+    </div>
+    <div class="pm-shell__actions">
+      <button class="as-btn as-btn--secondary as-btn--sm" aria-pressed="false">
+        <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="4" height="18" rx="1"/><rect x="6" y="3" width="4" height="18" rx="1"/></svg><span class="pm-btn-label">Pause</span>
+      </button>
+      <button class="as-btn as-btn--secondary as-btn--sm">
+        <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span class="pm-btn-label">Refresh</span>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="pm-main">
+  <h1 class="as-sr-only" id="page-title">Processes</h1>
+  <section class="pm-section" aria-labelledby="frontends-title">
+    <div class="as-section-head">
+      <h2 class="as-section-head__title" id="frontends-title">Frontend applications</h2>
+      <span class="as-section-head__count">4</span>
+      
+    </div>
+    <div class="pm-apps">
+  <a class="pm-app" href="#" aria-label="Open Korion Studio via Tailnet">
+    <div class="pm-app__media"><img src="../assets/korion-studio.jpg" alt="" width="640" height="480" loading="eager"></div>
+    <div class="pm-app__body">
+      <div class="pm-app__head">
+        <div>
+          <span class="pm-app__path">prod / korion / studio</span>
+          <h3 class="pm-app__title">Korion Studio</h3>
+        </div>
+        <div class="pm-app__tags">
+          <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+          <span class="as-badge">Background</span>
+        </div>
+      </div>
+      <p class="pm-app__desc">A private content studio for characters, word art, storybooks and social publishing.</p>
+      <dl class="pm-facts">
+        <div><dt>Port</dt><dd>14311</dd></div>
+        <div><dt>PID</dt><dd>48213</dd></div>
+        <div><dt>Started</dt><dd>Aug 2, 09:14</dd></div>
+      </dl>
+      <div class="pm-app__foot"><span class="pm-app__open">Open via Tailnet :14311 <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></div>
+    </div>
+  </a>
+  <a class="pm-app" href="#" aria-label="Open Social Manager via Tailnet">
+    <div class="pm-app__media"><img src="../assets/social-manager.jpg" alt="" width="640" height="480" loading="eager"></div>
+    <div class="pm-app__body">
+      <div class="pm-app__head">
+        <div>
+          <span class="pm-app__path">personal / social-manager / front</span>
+          <h3 class="pm-app__title">Social Manager</h3>
+        </div>
+        <div class="pm-app__tags">
+          <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+          <span class="as-badge">Background</span>
+        </div>
+      </div>
+      <p class="pm-app__desc">Scheduling, review and publication for the accounts Korion feeds.</p>
+      <dl class="pm-facts">
+        <div><dt>Port</dt><dd>15208</dd></div>
+        <div><dt>PID</dt><dd>48355</dd></div>
+        <div><dt>Started</dt><dd>Aug 2, 09:14</dd></div>
+      </dl>
+      <div class="pm-app__foot"><span class="pm-app__open">Open via Tailnet :15208 <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></div>
+    </div>
+  </a>
+  <a class="pm-app" href="#" aria-label="Open ledger via Local">
+    <div class="pm-app__media"><div class="pm-app__placeholder"><svg class="pm-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span>ledger</span></div></div>
+    <div class="pm-app__body">
+      <div class="pm-app__head">
+        <div>
+          <span class="pm-app__path">personal / ledger / front</span>
+          <h3 class="pm-app__title">ledger</h3>
+        </div>
+        <div class="pm-app__tags">
+          <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+          <span class="as-badge">Foreground</span>
+        </div>
+      </div>
+      <p class="pm-app__desc">A frontend application managed by PM.</p>
+      <dl class="pm-facts">
+        <div><dt>Port</dt><dd>16402</dd></div>
+        <div><dt>PID</dt><dd>48771</dd></div>
+        <div><dt>Started</dt><dd>Aug 2, 10:02</dd></div>
+      </dl>
+      <div class="pm-app__foot"><span class="pm-app__open">Open via Local :16402 <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span></div>
+    </div>
+  </a>
+  <article class="pm-app is-unavailable" aria-label="topclass is unavailable">
+    <div class="pm-app__media"><img src="../assets/topclass.jpg" alt="" width="640" height="480" loading="eager"></div>
+    <div class="pm-app__body">
+      <div class="pm-app__head">
+        <div>
+          <span class="pm-app__path">prod / topclass / front</span>
+          <h3 class="pm-app__title">topclass</h3>
+        </div>
+        <div class="pm-app__tags">
+          <span class="as-badge">Stopped</span>
+          <span class="as-badge">Foreground</span>
+        </div>
+      </div>
+      <p class="pm-app__desc">Global rankings remixed into editorial cards and short-form stories.</p>
+      <dl class="pm-facts">
+        <div><dt>Port</dt><dd>—</dd></div>
+        <div><dt>PID</dt><dd>46118</dd></div>
+        <div><dt>Started</dt><dd>Aug 1, 22:40</dd></div>
+      </dl>
+      <div class="pm-app__foot"><span class="as-muted">Route unavailable</span></div>
+    </div>
+  </article>
+    </div>
+  </section>
+  <section class="pm-section" aria-labelledby="supporting-title">
+    <div class="as-section-head">
+      <h2 class="as-section-head__title" id="supporting-title">Backend &amp; other processes</h2>
+      <span class="as-section-head__count">4</span>
+      
+    </div>
+    <ul class="pm-list">
+      <li>
+        <div style="display:grid;gap:var(--as-sp-2);width:100%">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--as-sp-3)">
+            <div>
+              <span class="pm-identity__name">pm / proxy</span>
+              <span class="pm-identity__path">personal</span>
+            </div>
+            <div class="pm-app__tags">
+              <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+              
+            </div>
+          </div>
+          <dl class="pm-facts">
+            <div><dt>Port</dt><dd>8080</dd></div>
+            <div><dt>PID</dt><dd>47901</dd></div>
+            <div><dt>Started</dt><dd>Aug 2, 09:12</dd></div>
+          </dl>
+        </div>
+      </li>
+      <li>
+        <div style="display:grid;gap:var(--as-sp-2);width:100%">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--as-sp-3)">
+            <div>
+              <span class="pm-identity__name">korion / api</span>
+              <span class="pm-identity__path">prod</span>
+            </div>
+            <div class="pm-app__tags">
+              <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+              
+            </div>
+          </div>
+          <dl class="pm-facts">
+            <div><dt>Port</dt><dd>14310</dd></div>
+            <div><dt>PID</dt><dd>48190</dd></div>
+            <div><dt>Started</dt><dd>Aug 2, 09:14</dd></div>
+          </dl>
+        </div>
+      </li>
+      <li>
+        <div style="display:grid;gap:var(--as-sp-2);width:100%">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--as-sp-3)">
+            <div>
+              <span class="pm-identity__name">intel / api</span>
+              <span class="pm-identity__path">shared</span>
+            </div>
+            <div class="pm-app__tags">
+              <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+              <span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Route mismatch</span>
+            </div>
+          </div>
+          <dl class="pm-facts">
+            <div><dt>Port</dt><dd>19204</dd></div>
+            <div><dt>PID</dt><dd>48610</dd></div>
+            <div><dt>Started</dt><dd>Aug 2, 09:48</dd></div>
+          </dl>
+        </div>
+      </li>
+      <li>
+        <div style="display:grid;gap:var(--as-sp-2);width:100%">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--as-sp-3)">
+            <div>
+              <span class="pm-identity__name">korean-news / collector</span>
+              <span class="pm-identity__path">prod</span>
+            </div>
+            <div class="pm-app__tags">
+              <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
+              <span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Route missing</span>
+            </div>
+          </div>
+          <dl class="pm-facts">
+            <div><dt>Port</dt><dd>—</dd></div>
+            <div><dt>PID</dt><dd>48402</dd></div>
+            <div><dt>Started</dt><dd>Aug 2, 09:15</dd></div>
+          </dl>
+        </div>
+      </li>
+    </ul>
+  </section>
+</main>
+</body></html>

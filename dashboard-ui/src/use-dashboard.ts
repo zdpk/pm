@@ -4,17 +4,9 @@ import {
   parseDashboardSnapshot,
   type DashboardSnapshot,
 } from '@/dashboard'
+import { hasPollingBlockingFocus } from '@/polling'
 
 const POLL_INTERVAL_MS = 5_000
-
-function hasInteractiveFocus(): boolean {
-  const activeElement = document.activeElement
-  return (
-    activeElement !== null &&
-    activeElement !== document.body &&
-    activeElement !== document.documentElement
-  )
-}
 
 interface DashboardState {
   data: DashboardSnapshot | null
@@ -101,7 +93,7 @@ export function useDashboard() {
       }
 
       timer = window.setTimeout(() => {
-        if (hasInteractiveFocus()) {
+        if (hasPollingBlockingFocus()) {
           schedule()
           return
         }

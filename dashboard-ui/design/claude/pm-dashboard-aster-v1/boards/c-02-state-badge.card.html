@@ -1,0 +1,63 @@
+<!-- @dsCard group="Semantics" viewport="1280x900" name="C-02 · 상태 배지 분류" subtitle="24개 파생 상태 → aster 배지 4종" -->
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>C-02 · 상태 배지 분류 — PM dashboard on aster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body class="card">
+<header class="card-head">
+  <span class="card-id">C-02</span>
+  <h2>C-02 · 상태 배지 분류</h2>
+  <p>대시보드는 스물네 개가 넘는 파생 상태를 네 갈래로 나눕니다. aster의 배지 변형도 정확히 넷이고 일대일로 맞아떨어집니다 — 그래서 이 이관에는 새 색 토큰이 하나도 필요하지 않습니다. 바뀌는 것은 네 번째 갈래뿐입니다.</p>
+</header>
+<div class="doc-pair">
+  <div>
+    <p class="doc-mode">light</p>
+    <div class="doc-stage as-light">
+
+    <p class="doc-cap">positive → as-badge--ok</p>
+    <div class="doc-row"><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Available</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Configured</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Present</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Ready</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Valid</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Tasks Complete</span></div>
+    <p class="doc-cap">negative → as-badge--danger</p>
+    <div class="doc-row"><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Invalid</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Unreadable</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Invalid Link</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Not File</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Too Large</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Unsupported Version</span></div>
+    <p class="doc-cap">neutral → as-badge</p>
+    <div class="doc-row"><span class="as-badge">Not Configured</span><span class="as-badge">Unavailable</span><span class="as-badge">Archived</span><span class="as-badge">Skipped</span><span class="as-badge">No Tasks</span><span class="as-badge">No Active Changes</span><span class="as-badge">Manifest Cache</span></div>
+    <p class="doc-cap">unclassified → as-badge--tentative</p>
+    <div class="doc-row"><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Paused</span><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Degraded</span><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Missing</span><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>In Progress</span><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Not Started</span></div>
+    <p class="doc-cap">composite · readiness</p>
+    <div class="doc-row">
+      <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Ready</span>
+      <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Proposal: Present</span>
+      <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Design: Present</span>
+      <span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Tasks: Missing</span>
+      <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Specs: Present</span>
+    </div>
+    </div>
+  </div>
+  <div>
+    <p class="doc-mode">dark</p>
+    <div class="doc-stage as-dark">
+
+    <p class="doc-cap">positive → as-badge--ok</p>
+    <div class="doc-row"><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Available</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Configured</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Present</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Ready</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Valid</span><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Tasks Complete</span></div>
+    <p class="doc-cap">negative → as-badge--danger</p>
+    <div class="doc-row"><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Invalid</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Unreadable</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Invalid Link</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Not File</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Too Large</span><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Unsupported Version</span></div>
+    <p class="doc-cap">neutral → as-badge</p>
+    <div class="doc-row"><span class="as-badge">Not Configured</span><span class="as-badge">Unavailable</span><span class="as-badge">Archived</span><span class="as-badge">Skipped</span><span class="as-badge">No Tasks</span><span class="as-badge">No Active Changes</span><span class="as-badge">Manifest Cache</span></div>
+    <p class="doc-cap">unclassified → as-badge--tentative</p>
+    <div class="doc-row"><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Paused</span><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Degraded</span><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Missing</span><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>In Progress</span><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Not Started</span></div>
+    <p class="doc-cap">composite · readiness</p>
+    <div class="doc-row">
+      <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Ready</span>
+      <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Proposal: Present</span>
+      <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Design: Present</span>
+      <span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Tasks: Missing</span>
+      <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Specs: Present</span>
+    </div>
+    </div>
+  </div>
+</div>
+<ul class="doc-notes"><li>네 번째 갈래가 이 보드의 요점입니다. 지금은 <code>bg-amber-100 text-amber-900</code> — <strong>채워진</strong> 앰버 칩이라 행에서 가장 시끄러운 요소가 되고, 진짜 경고와 생김새가 같습니다. 하지만 분류되지 않은 상태는 경고가 아니라 <strong>정보의 부재</strong>입니다.</li><li><code>as-badge--tentative</code>는 채움을 버리고 점선 테두리를 씁니다. <strong>색조는 그대로 warn을 공유합니다</strong>(<code>--as-warn-ink</code>) — 여기서 달라지는 것은 톤이 아니라 형태입니다. 확정되지 않음과 경고를 가르는 것이 이제 색이 아니라 테두리 모양이고, 무게가 한 단계 내려갑니다.</li><li>면을 채우는 배지는 시스템 전체에서 <code>as-badge--solid</code> 하나뿐입니다(C-06의 Archive candidate). 사람의 판단을 요구하는 유일한 항목이라 그 무게를 독점합니다.</li><li>라벨은 <code>humanizeState()</code>가 만듭니다. 이 보드의 문자열은 손으로 적은 것이 아니라 앱과 같은 함수를 통과한 값입니다.</li></ul>
+</body></html>

@@ -1,0 +1,392 @@
+[
+  {
+    "path": "boards/f-01-token-map.card.html",
+    "group": "Foundations",
+    "name": "F-01 · 토큰 이관",
+    "subtitle": "shadcn base-nova → aster"
+  },
+  {
+    "path": "boards/c-01-shell.card.html",
+    "group": "Shell",
+    "name": "C-01 · 셸 · 메트릭 레일",
+    "subtitle": "상단 내비게이션 · 폴링 컨트롤 · 테마"
+  },
+  {
+    "path": "boards/c-02-state-badge.card.html",
+    "group": "Semantics",
+    "name": "C-02 · 상태 배지 분류",
+    "subtitle": "24개 파생 상태 → aster 배지 4종"
+  },
+  {
+    "path": "boards/c-03-process-status.card.html",
+    "group": "Semantics",
+    "name": "C-03 · 프로세스 상태 · 모드",
+    "subtitle": "running · stale · route_missing · route_mismatch"
+  },
+  {
+    "path": "boards/c-04-entrance-card.card.html",
+    "group": "Surfaces",
+    "name": "C-04 · 엔트런스 애플리케이션 카드",
+    "subtitle": "스크린샷 · 상태 · 접속 경로"
+  },
+  {
+    "path": "boards/c-05-project-identity.card.html",
+    "group": "Data",
+    "name": "C-05 · 프로젝트 식별 · 변경 칩",
+    "subtitle": "모노그램 · 경로 · 작업 비율"
+  },
+  {
+    "path": "boards/c-06-readiness.card.html",
+    "group": "Data",
+    "name": "C-06 · 준비도 · 변경 항목",
+    "subtitle": "proposal · design · tasks · specs"
+  },
+  {
+    "path": "boards/c-07-diagnostics.card.html",
+    "group": "Feedback",
+    "name": "C-07 · 진단",
+    "subtitle": "error · warning · info"
+  },
+  {
+    "path": "boards/c-08-filters.card.html",
+    "group": "Forms",
+    "name": "C-08 · 필터 바",
+    "subtitle": "select 4 · search · 결과 수"
+  },
+  {
+    "path": "frames/processes-default-desktop-light.card.html",
+    "group": "Processes",
+    "name": "기본 · desktop · light",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-default-desktop-dark.card.html",
+    "group": "Processes",
+    "name": "기본 · desktop · dark",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-default-mobile-light.card.html",
+    "group": "Processes",
+    "name": "기본 · mobile · light",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-default-mobile-dark.card.html",
+    "group": "Processes",
+    "name": "기본 · mobile · dark",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-loading-desktop-light.card.html",
+    "group": "Processes",
+    "name": "로딩 · desktop · light",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-loading-desktop-dark.card.html",
+    "group": "Processes",
+    "name": "로딩 · desktop · dark",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-loading-mobile-light.card.html",
+    "group": "Processes",
+    "name": "로딩 · mobile · light",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-loading-mobile-dark.card.html",
+    "group": "Processes",
+    "name": "로딩 · mobile · dark",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-empty-desktop-light.card.html",
+    "group": "Processes",
+    "name": "프로세스 없음 · desktop · light",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-empty-desktop-dark.card.html",
+    "group": "Processes",
+    "name": "프로세스 없음 · desktop · dark",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-empty-mobile-light.card.html",
+    "group": "Processes",
+    "name": "프로세스 없음 · mobile · light",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-empty-mobile-dark.card.html",
+    "group": "Processes",
+    "name": "프로세스 없음 · mobile · dark",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-error-desktop-light.card.html",
+    "group": "Processes",
+    "name": "오류 · desktop · light",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-error-desktop-dark.card.html",
+    "group": "Processes",
+    "name": "오류 · desktop · dark",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-error-mobile-light.card.html",
+    "group": "Processes",
+    "name": "오류 · mobile · light",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/processes-error-mobile-dark.card.html",
+    "group": "Processes",
+    "name": "오류 · mobile · dark",
+    "subtitle": "#/processes"
+  },
+  {
+    "path": "frames/projects-default-desktop-light.card.html",
+    "group": "Projects",
+    "name": "기본 · desktop · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-default-desktop-dark.card.html",
+    "group": "Projects",
+    "name": "기본 · desktop · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-default-mobile-light.card.html",
+    "group": "Projects",
+    "name": "기본 · mobile · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-default-mobile-dark.card.html",
+    "group": "Projects",
+    "name": "기본 · mobile · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-filtered-empty-desktop-light.card.html",
+    "group": "Projects",
+    "name": "필터 결과 없음 · desktop · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-filtered-empty-desktop-dark.card.html",
+    "group": "Projects",
+    "name": "필터 결과 없음 · desktop · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-filtered-empty-mobile-light.card.html",
+    "group": "Projects",
+    "name": "필터 결과 없음 · mobile · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-filtered-empty-mobile-dark.card.html",
+    "group": "Projects",
+    "name": "필터 결과 없음 · mobile · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-loading-desktop-light.card.html",
+    "group": "Projects",
+    "name": "로딩 · desktop · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-loading-desktop-dark.card.html",
+    "group": "Projects",
+    "name": "로딩 · desktop · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-loading-mobile-light.card.html",
+    "group": "Projects",
+    "name": "로딩 · mobile · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-loading-mobile-dark.card.html",
+    "group": "Projects",
+    "name": "로딩 · mobile · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-degraded-desktop-light.card.html",
+    "group": "Projects",
+    "name": "노후 · 새로고침 실패 · desktop · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-degraded-desktop-dark.card.html",
+    "group": "Projects",
+    "name": "노후 · 새로고침 실패 · desktop · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-degraded-mobile-light.card.html",
+    "group": "Projects",
+    "name": "노후 · 새로고침 실패 · mobile · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-degraded-mobile-dark.card.html",
+    "group": "Projects",
+    "name": "노후 · 새로고침 실패 · mobile · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-unavailable-desktop-light.card.html",
+    "group": "Projects",
+    "name": "조회 실패 · desktop · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-unavailable-desktop-dark.card.html",
+    "group": "Projects",
+    "name": "조회 실패 · desktop · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-unavailable-mobile-light.card.html",
+    "group": "Projects",
+    "name": "조회 실패 · mobile · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-unavailable-mobile-dark.card.html",
+    "group": "Projects",
+    "name": "조회 실패 · mobile · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-empty-desktop-light.card.html",
+    "group": "Projects",
+    "name": "관리 프로젝트 없음 · desktop · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-empty-desktop-dark.card.html",
+    "group": "Projects",
+    "name": "관리 프로젝트 없음 · desktop · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-empty-mobile-light.card.html",
+    "group": "Projects",
+    "name": "관리 프로젝트 없음 · mobile · light",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/projects-empty-mobile-dark.card.html",
+    "group": "Projects",
+    "name": "관리 프로젝트 없음 · mobile · dark",
+    "subtitle": "#/projects"
+  },
+  {
+    "path": "frames/project-detail-default-desktop-light.card.html",
+    "group": "Project detail",
+    "name": "기본 · desktop · light",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-default-desktop-dark.card.html",
+    "group": "Project detail",
+    "name": "기본 · desktop · dark",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-default-mobile-light.card.html",
+    "group": "Project detail",
+    "name": "기본 · mobile · light",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-default-mobile-dark.card.html",
+    "group": "Project detail",
+    "name": "기본 · mobile · dark",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-sparse-desktop-light.card.html",
+    "group": "Project detail",
+    "name": "계획 없음 · desktop · light",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-sparse-desktop-dark.card.html",
+    "group": "Project detail",
+    "name": "계획 없음 · desktop · dark",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-sparse-mobile-light.card.html",
+    "group": "Project detail",
+    "name": "계획 없음 · mobile · light",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-sparse-mobile-dark.card.html",
+    "group": "Project detail",
+    "name": "계획 없음 · mobile · dark",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-not-found-desktop-light.card.html",
+    "group": "Project detail",
+    "name": "프로젝트 없음 · desktop · light",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-not-found-desktop-dark.card.html",
+    "group": "Project detail",
+    "name": "프로젝트 없음 · desktop · dark",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-not-found-mobile-light.card.html",
+    "group": "Project detail",
+    "name": "프로젝트 없음 · mobile · light",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/project-detail-not-found-mobile-dark.card.html",
+    "group": "Project detail",
+    "name": "프로젝트 없음 · mobile · dark",
+    "subtitle": "#/projects/personal/pm"
+  },
+  {
+    "path": "frames/not-found-default-desktop-light.card.html",
+    "group": "Not found",
+    "name": "기본 · desktop · light",
+    "subtitle": "#/deployments"
+  },
+  {
+    "path": "frames/not-found-default-desktop-dark.card.html",
+    "group": "Not found",
+    "name": "기본 · desktop · dark",
+    "subtitle": "#/deployments"
+  },
+  {
+    "path": "frames/not-found-default-mobile-light.card.html",
+    "group": "Not found",
+    "name": "기본 · mobile · light",
+    "subtitle": "#/deployments"
+  },
+  {
+    "path": "frames/not-found-default-mobile-dark.card.html",
+    "group": "Not found",
+    "name": "기본 · mobile · dark",
+    "subtitle": "#/deployments"
+  }
+]

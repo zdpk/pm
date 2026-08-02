@@ -1,0 +1,1509 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * aster · components
+ *
+ * Component coverage follows the shadcn/ui catalogue so the vocabulary is
+ * familiar, but nothing here is a port of it: shadcn is Tailwind + Radix +
+ * CVA, and this is plain CSS driven by custom properties.
+ *
+ * Conventions
+ *   .as-<block>            the component
+ *   .as-<block>__<part>    a part of it
+ *   .is-<state>            a state (is-active, is-open, is-selected)
+ *   [data-*] / [aria-*]    read directly where the platform already has it
+ *
+ * Controls are pill-shaped and 30px tall by default; --as-h on the block
+ * overrides that per instance. Containers are boxes with hairline borders and
+ * no shadow — only detached surfaces (popover, dialog, sheet) cast one.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer aster.components {
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Button
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-btn {
+    --as-h: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--as-sp-2);
+    height: var(--as-h);
+    /* Padding comes from a variable so a size modifier and --icon cannot fight
+       over it: whichever is declared last would otherwise win, and --icon +
+       --sm squeezed the glyph to zero width. */
+    padding: 0 var(--as-px, var(--as-sp-4));
+    border: 1px solid transparent;
+    border-radius: var(--as-r-pill);
+    background: none;
+    color: var(--as-ink-1);
+    font-size: var(--as-t-sm);
+    font-weight: var(--as-fw-medium);
+    white-space: nowrap;
+    transition: background var(--as-dur-fast) var(--as-ease-out),
+                color var(--as-dur-fast) var(--as-ease-out),
+                border-color var(--as-dur-fast) var(--as-ease-out);
+  }
+  .as-btn > svg { width: 14px; height: 14px; flex: none; }
+
+  .as-btn--primary { background: var(--as-accent); color: var(--as-on-accent); }
+  .as-btn--primary:hover:not(:disabled) { background: var(--as-accent-hover); }
+
+  .as-btn--secondary {
+    background: var(--as-control);
+    border-color: var(--as-line);
+  }
+  .as-btn--secondary:hover:not(:disabled) { border-color: var(--as-line-strong); }
+
+  .as-btn--ghost { --as-px: var(--as-sp-3); color: var(--as-ink-3); }
+  .as-btn--ghost:hover:not(:disabled) { background: var(--as-hover); color: var(--as-ink-1); }
+
+  .as-btn--danger { background: var(--as-danger-ink); color: var(--as-canvas); }
+
+  /* Two classes, so --icon beats a size modifier whatever the source order.
+     Matching on one class each just moves the conflict from padding to the
+     variable, and --sm wins by coming later — which crushes the glyph to 0. */
+  .as-btn.as-btn--icon { --as-px: 0; }
+  .as-btn--icon {
+    width: var(--as-h);
+    background: var(--as-control);
+    border-color: var(--as-line);
+    color: var(--as-ink-2);
+  }
+  .as-btn--icon:hover:not(:disabled) { color: var(--as-ink-1); }
+
+  .as-btn--sm { --as-h: 26px; --as-px: var(--as-sp-3); font-size: var(--as-t-xs); }
+  .as-btn--lg { --as-h: 36px; --as-px: var(--as-sp-5); font-size: var(--as-t-lg); }
+  .as-btn--block { display: flex; width: 100%; }
+
+  .as-btn:disabled,
+  .as-btn[aria-disabled="true"] { opacity: 0.38; cursor: not-allowed; }
+
+  .as-spinner {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    border: 1.5px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: as-spin 0.7s linear infinite;
+  }
+  @keyframes as-spin { to { transform: rotate(360deg); } }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Input · Textarea · Field · Search
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-input {
+    --as-h: 32px;
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    width: 100%;
+    height: var(--as-h);
+    padding: 0 var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    background: var(--as-control);
+    color: var(--as-ink-1);
+    font-size: var(--as-t-sm);
+  }
+  .as-input::placeholder { color: var(--as-ink-4); }
+  .as-input:hover { border-color: var(--as-line-strong); }
+  .as-input[aria-invalid="true"] { border-color: var(--as-danger-ink); }
+
+  .as-textarea {
+    width: 100%;
+    min-height: 88px;
+    padding: var(--as-sp-3) var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-lg);
+    background: var(--as-control);
+    color: var(--as-ink-1);
+    font-size: var(--as-t-sm);
+    line-height: var(--as-lh-normal);
+    /* No drag handle: the corner grip is the one control users can drag out of
+     * alignment with everything around it. Size the field with --as-h or rows,
+     * or grow it from script. */
+    resize: none;
+  }
+  .as-textarea::placeholder { color: var(--as-ink-4); }
+
+  /* Search is an input with adornments, so it is a wrapper rather than a
+   * modifier — the icon and shortcut hint are siblings of the field. */
+  .as-search {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    height: 34px;
+    padding: 0 var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    background: var(--as-control);
+    color: var(--as-ink-4);
+  }
+  .as-search:focus-within { outline: 2px solid var(--as-focus); outline-offset: 2px; }
+  .as-search > svg { width: 14px; height: 14px; flex: none; }
+  .as-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    color: var(--as-ink-1);
+    font-size: var(--as-t-sm);
+    outline: none;
+  }
+  .as-search input::placeholder { color: var(--as-ink-4); }
+  .as-kbd {
+    padding: 2px var(--as-sp-1);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-xs);
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+  }
+
+  .as-field { display: grid; gap: var(--as-sp-2); }
+  .as-field__label { color: var(--as-ink-3); font-size: var(--as-t-xs); }
+  .as-field__hint { color: var(--as-ink-4); font-size: var(--as-t-xs); }
+  .as-field__error { color: var(--as-danger-ink); font-size: var(--as-t-xs); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Checkbox · Radio · Switch
+   *
+   * Drawn on the native control so keyboard, form submission, and the
+   * indeterminate state keep working.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-checkbox,
+  .as-radio {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border: 1px solid var(--as-line-strong);
+    background: var(--as-canvas);
+    transition: background var(--as-dur-fast), border-color var(--as-dur-fast);
+  }
+  .as-checkbox { border-radius: var(--as-r-xs); }
+  .as-radio { border-radius: 50%; }
+
+  .as-checkbox::before {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border: 1.6px solid var(--as-on-accent);
+    border-top: 0;
+    border-right: 0;
+    transform: rotate(-45deg) translate(1px, -1px) scale(0);
+    transition: transform var(--as-dur-fast) var(--as-ease-out);
+  }
+  .as-checkbox:checked,
+  .as-checkbox:indeterminate,
+  .as-radio:checked { background: var(--as-accent); border-color: var(--as-accent); }
+  .as-checkbox:checked::before { transform: rotate(-45deg) translate(1px, -1px) scale(1); }
+  .as-checkbox:indeterminate::before {
+    width: 8px; height: 0; border-bottom-width: 1.6px;
+    transform: none;
+  }
+
+  .as-radio::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--as-on-accent);
+    transform: scale(0);
+    transition: transform var(--as-dur-fast) var(--as-ease-out);
+  }
+  .as-radio:checked::before { transform: scale(1); }
+
+  .as-checkbox:disabled,
+  .as-radio:disabled { opacity: 0.38; cursor: not-allowed; }
+
+  .as-choice {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    font-size: var(--as-t-sm);
+    cursor: pointer;
+  }
+  .as-choice:has(:disabled) { cursor: not-allowed; color: var(--as-ink-4); }
+
+  .as-switch {
+    appearance: none;
+    position: relative;
+    width: 34px;
+    height: 20px;
+    flex: none;
+    border-radius: var(--as-r-pill);
+    background: var(--as-sunken);
+    border: 1px solid var(--as-line);
+    transition: background var(--as-dur-base) var(--as-ease-out);
+  }
+  .as-switch::after {
+    content: "";
+    position: absolute;
+    inset: 2px auto 2px 2px;
+    width: 14px;
+    border-radius: 50%;
+    background: var(--as-ink-4);
+    transition: transform var(--as-dur-base) var(--as-ease-out),
+                background var(--as-dur-base) var(--as-ease-out);
+  }
+  .as-switch:checked { background: var(--as-accent); border-color: var(--as-accent); }
+  .as-switch:checked::after { transform: translateX(14px); background: var(--as-on-accent); }
+  .as-switch:disabled { opacity: 0.38; cursor: not-allowed; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Slider
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-slider {
+    appearance: none;
+    width: 100%;
+    height: 20px;
+    background: none;
+  }
+  .as-slider::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: var(--as-r-pill);
+    background: var(--as-sunken);
+  }
+  .as-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5.5px;
+    border-radius: 50%;
+    background: var(--as-accent);
+  }
+  .as-slider::-moz-range-track {
+    height: 3px;
+    border-radius: var(--as-r-pill);
+    background: var(--as-sunken);
+  }
+  .as-slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--as-accent);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Select · Listbox (shadcn: Select + Combobox)
+   *
+   * A native <select> cannot be themed and cannot show per-option counts or
+   * multi-selection, which is why this is the one control the system replaces
+   * outright. Render the popup in a portal: an ancestor with overflow:auto
+   * will otherwise clip it.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-select {
+    --as-h: 30px;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    height: var(--as-h);
+    padding: 0 var(--as-sp-3) 0 var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    background: var(--as-control);
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+    white-space: nowrap;
+  }
+  .as-select:hover:not(:disabled) { border-color: var(--as-line-strong); }
+  .as-select:disabled { opacity: 0.38; cursor: not-allowed; }
+  .as-select__label { color: var(--as-ink-4); }
+  .as-select__label:empty { display: none; }
+  .as-select__value { color: var(--as-ink-1); font-weight: var(--as-fw-medium); }
+  .as-select__caret { width: 10px; height: 10px; color: var(--as-ink-4); flex: none; }
+
+  /* A filter that is doing something inverts to ink, so an active constraint
+   * is visible across the room. */
+  .as-select.is-active {
+    background: var(--as-accent);
+    border-color: var(--as-accent);
+  }
+  .as-select.is-active .as-select__value,
+  .as-select.is-active .as-select__caret { color: var(--as-on-accent); }
+  .as-select.is-active .as-select__label { color: var(--as-on-accent); opacity: 0.62; }
+
+  /* A select used as a form field rather than a filter fills its column, and
+   * the caret goes to the far edge so it lines up with the other controls in
+   * the form. It also stays quiet when set: in a form, every field has a
+   * value, so inverting them all would just be a wall of ink. */
+  .as-select--block { display: flex; width: 100%; --as-h: 34px; }
+  .as-select--block .as-select__caret { margin-left: auto; }
+  .as-select--block.is-active { background: var(--as-control); border-color: var(--as-line); }
+  .as-select--block.is-active .as-select__value { color: var(--as-ink-1); }
+  .as-select--block.is-active .as-select__caret { color: var(--as-ink-4); }
+  .as-select--block.is-active .as-select__label { color: var(--as-ink-4); opacity: 1; }
+
+  .as-listbox {
+    width: max-content;
+    min-width: 200px;
+    max-width: 320px;
+    max-height: 320px;
+    overflow-y: auto;
+    /* Authored as a <ul> for the listbox role, so the marker has to go. */
+    list-style: none;
+    padding: var(--as-sp-1);
+    border: 1px solid var(--as-line-strong);
+    border-radius: var(--as-r-lg);
+    background: var(--as-elevated);
+    box-shadow: var(--as-shadow-popover);
+    z-index: var(--as-z-popover);
+  }
+  .as-option {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    padding: var(--as-sp-2) var(--as-sp-3);
+    border-radius: var(--as-r-sm);
+    color: var(--as-ink-2);
+    font-size: var(--as-t-sm);
+    cursor: pointer;
+  }
+  .as-option__tick { width: 12px; flex: none; color: var(--as-ink-4); }
+  .as-option__count {
+    margin-left: auto;
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .as-option[aria-selected="true"] {
+    background: var(--as-accent-soft);
+    color: var(--as-ink-1);
+    font-weight: var(--as-fw-medium);
+  }
+  .as-option[aria-selected="true"] .as-option__tick { color: var(--as-ink-1); }
+  /* Keyboard cursor is distinct from selection: both can be true at once. */
+  .as-option.is-cursor { background: var(--as-hover); box-shadow: inset 0 0 0 1px var(--as-line); }
+  /* A zero-count option stays listed and dims. Removing it makes the list
+   * flicker as other filters change, which is worse than a dead row. */
+  .as-option[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Dropdown menu · Context menu (shadcn: Dropdown Menu, Menubar, Context Menu)
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-menu {
+    width: max-content;
+    min-width: 176px;
+    max-width: 280px;
+    list-style: none;
+    padding: var(--as-sp-1);
+    border: 1px solid var(--as-line-strong);
+    border-radius: var(--as-r-lg);
+    background: var(--as-elevated);
+    box-shadow: var(--as-shadow-popover);
+    z-index: var(--as-z-popover);
+  }
+  .as-menu__label {
+    padding: var(--as-sp-2) var(--as-sp-3) var(--as-sp-1);
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .as-menu__item {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    width: 100%;
+    padding: var(--as-sp-2) var(--as-sp-3);
+    border: 0;
+    border-radius: var(--as-r-sm);
+    background: none;
+    color: var(--as-ink-2);
+    font-size: var(--as-t-sm);
+    text-align: left;
+    text-decoration: none;
+  }
+  .as-menu__item:hover { background: var(--as-hover); color: var(--as-ink-1); }
+  .as-menu__item > svg { width: 14px; height: 14px; flex: none; color: var(--as-ink-4); }
+  .as-menu__item .as-kbd { margin-left: auto; }
+  .as-menu__item--danger { color: var(--as-danger-ink); }
+  .as-menu__separator { height: 1px; margin: var(--as-sp-1) var(--as-sp-3); background: var(--as-rule); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Popover · Tooltip · Hover card
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-popover {
+    max-width: 320px;
+    padding: var(--as-sp-4);
+    border: 1px solid var(--as-line-strong);
+    border-radius: var(--as-r-lg);
+    background: var(--as-elevated);
+    box-shadow: var(--as-shadow-popover);
+    font-size: var(--as-t-sm);
+    z-index: var(--as-z-popover);
+  }
+
+  /* Deliberately inverted: a tooltip is transient, so it reads as a different
+   * layer rather than another panel. */
+  .as-tooltip {
+    max-width: 240px;
+    padding: var(--as-sp-2) var(--as-sp-3);
+    border-radius: var(--as-r-sm);
+    background: var(--as-inverse);
+    color: var(--as-canvas);
+    font-size: var(--as-t-xs);
+    line-height: var(--as-lh-normal);
+    z-index: var(--as-z-popover);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Dialog · Sheet (shadcn: Dialog, Alert Dialog, Drawer, Sheet)
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-scrim {
+    position: fixed;
+    inset: 0;
+    background: var(--as-scrim);
+    z-index: var(--as-z-overlay);
+  }
+  .as-dialog {
+    width: min(440px, calc(100vw - var(--as-sp-8)));
+    padding: var(--as-sp-5);
+    border: 1px solid var(--as-line-strong);
+    border-radius: var(--as-r-xl);
+    background: var(--as-elevated);
+    box-shadow: var(--as-shadow-modal);
+    z-index: calc(var(--as-z-overlay) + 1);
+  }
+  .as-dialog__title { font-size: var(--as-t-xl); }
+  .as-dialog__description {
+    margin-top: var(--as-sp-1);
+    color: var(--as-ink-4);
+    font-size: var(--as-t-xs);
+  }
+  .as-dialog__body { margin-top: var(--as-sp-4); display: grid; gap: var(--as-sp-3); }
+  .as-dialog__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--as-sp-2);
+    margin-top: var(--as-sp-5);
+  }
+
+  .as-sheet {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: min(400px, 100vw);
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--as-line-strong);
+    background: var(--as-elevated);
+    box-shadow: var(--as-shadow-modal);
+    z-index: calc(var(--as-z-overlay) + 1);
+  }
+  .as-sheet--left { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--as-line); }
+  .as-sheet__header {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-4) var(--as-sp-5);
+    border-bottom: 1px solid var(--as-rule);
+  }
+  .as-sheet__body { flex: 1; overflow-y: auto; padding: var(--as-sp-5); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Card · Tile
+   *
+   * A card is a hairline box, never a shadowed one. A tile is a media-first
+   * card whose image is the only coloured element on the screen.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-card {
+    padding: var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-lg);
+    background: var(--as-canvas);
+  }
+  .as-card__title { font-size: var(--as-t-lg); }
+  .as-card__description { margin-top: var(--as-sp-1); color: var(--as-ink-3); font-size: var(--as-t-sm); }
+
+  .as-tile { display: block; width: 100%; border: 0; background: none; text-align: left; }
+  .as-avatar > svg { width: 14px; height: 14px; }
+  .as-tile__media {
+    /* Authored as a <span> so a tile can be a <button>; without an explicit
+     * display it stays inline and aspect-ratio never applies. */
+    display: block;
+    position: relative;
+    aspect-ratio: 1;
+    margin-bottom: var(--as-sp-2);
+    border: 1px solid var(--as-rule);
+    border-radius: var(--as-r-md);
+    background: var(--as-media);
+    overflow: hidden;
+  }
+  .as-tile__media > img,
+  .as-tile__media > svg { width: 100%; height: 100%; object-fit: cover; }
+  /* Selection is a fill, never an outline. Now that the accent is ink, a ring
+   * on the media reads as a hard white rectangle in dark mode — and the fill
+   * already carries the state, so the ring was only ever saying it twice. */
+  .as-tile { border-radius: var(--as-r-lg); padding: var(--as-sp-2); }
+  .as-tile.is-selected { background: var(--as-accent-soft); }
+  .as-tile__check {
+    position: absolute;
+    top: var(--as-sp-2);
+    right: var(--as-sp-2);
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--as-accent);
+    color: var(--as-on-accent);
+  }
+  .as-tile__title { display: block; color: var(--as-ink-1); font-size: var(--as-t-md); font-weight: var(--as-fw-medium); }
+  .as-tile__meta {
+    display: block;
+    margin-top: 2px;
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+  }
+  .as-tile__footer { display: flex; align-items: center; gap: var(--as-sp-2); margin-top: var(--as-sp-2); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Badge · Status · Chip
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--as-sp-1);
+    padding: 2px var(--as-sp-3);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    color: var(--as-ink-3);
+    font-size: var(--as-t-2xs);
+    white-space: nowrap;
+  }
+  .as-badge--solid { background: var(--as-accent); border-color: var(--as-accent); color: var(--as-on-accent); }
+  .as-badge--ok { color: var(--as-ok-ink); }
+  .as-badge--warn { color: var(--as-warn-ink); }
+  .as-badge--danger { color: var(--as-danger-ink); }
+  /* Dashed communicates "not firm" without spending another hue. */
+  .as-badge--tentative { border-style: dashed; color: var(--as-warn-ink); }
+  .as-badge__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+
+  .as-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--as-sp-1);
+    color: var(--as-ink-4);
+    font-size: var(--as-t-2xs);
+  }
+  .as-status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .as-status--ok { color: var(--as-ok-ink); }
+  .as-status--warn { color: var(--as-warn-ink); }
+  .as-status--danger { color: var(--as-danger-ink); }
+
+  /* Chips report the filters currently applied — one chip per value, so a
+   * multi-select can be undone one value at a time. */
+  .as-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    height: 25px;
+    padding: 0 var(--as-sp-1) 0 var(--as-sp-3);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    color: var(--as-ink-2);
+    font-size: var(--as-t-xs);
+  }
+  .as-chip__key { color: var(--as-ink-4); }
+  .as-chip__remove {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--as-hover);
+    color: var(--as-ink-3);
+  }
+  .as-chip__remove:hover { background: var(--as-active); color: var(--as-ink-1); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Toggle group · Segmented control
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-segmented {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    background: var(--as-sunken);
+  }
+  .as-segmented > button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--as-sp-1);
+    height: 24px;
+    padding: 0 var(--as-sp-3);
+    border: 0;
+    border-radius: var(--as-r-pill);
+    background: none;
+    color: var(--as-ink-4);
+    font-size: var(--as-t-xs);
+  }
+  .as-segmented > button > svg { width: 13px; height: 13px; }
+  .as-segmented > button[aria-pressed="true"],
+  .as-segmented > button[aria-checked="true"],
+  .as-segmented > button.is-active {
+    background: var(--as-canvas);
+    color: var(--as-ink-1);
+    font-weight: var(--as-fw-medium);
+    box-shadow: var(--as-shadow-raised);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Tabs
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--as-rule); }
+  .as-tabs > button {
+    position: relative;
+    padding: var(--as-sp-2) var(--as-sp-3);
+    border: 0;
+    background: none;
+    color: var(--as-ink-4);
+    font-size: var(--as-t-md);
+  }
+  .as-tabs > button:hover { color: var(--as-ink-2); }
+  .as-tabs > button[aria-selected="true"] { color: var(--as-ink-1); font-weight: var(--as-fw-medium); }
+  .as-tabs > button[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--as-sp-3) -1px;
+    height: 1.5px;
+    background: var(--as-accent);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Separator · Section header
+   *
+   * The section header is how a long list gets structure without boxes: a
+   * serif label, a monospace count, and a hairline underneath.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-separator { height: 1px; border: 0; background: var(--as-rule); }
+  .as-separator--vertical { width: 1px; height: auto; align-self: stretch; }
+
+  .as-section-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--as-sp-2);
+    padding-bottom: var(--as-sp-2);
+    border-bottom: 1px solid var(--as-rule);
+  }
+  .as-section-head__title { font-size: var(--as-t-xl); }
+  .as-section-head__count {
+    color: var(--as-ink-3);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .as-section-head__note { color: var(--as-ink-4); font-size: var(--as-t-xs); }
+  .as-section-head__action { margin-left: auto; font-size: var(--as-t-xs); color: var(--as-ink-3); }
+  /* A bucket that exists because data is missing should not look like a peer
+   * of the real categories. */
+  .as-section-head--pending { border-bottom-style: dashed; }
+  .as-section-head--pending .as-section-head__title { color: var(--as-ink-3); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Table
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-table-wrap { overflow-x: auto; }
+  .as-table { width: 100%; border-collapse: collapse; font-size: var(--as-t-sm); }
+  .as-table th,
+  .as-table td { padding: var(--as-sp-3) var(--as-sp-3); text-align: left; border-bottom: 1px solid var(--as-rule); }
+  .as-table th {
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    font-weight: var(--as-fw-normal);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .as-table tbody tr:hover { background: var(--as-hover); }
+  .as-table td.as-num { font-family: var(--as-font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Description list · Stats
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-dl { display: grid; grid-template-columns: minmax(72px, auto) 1fr; font-size: var(--as-t-sm); }
+  .as-dl > dt,
+  .as-dl > dd { padding: var(--as-sp-2) 0; border-bottom: 1px solid var(--as-rule); }
+  .as-dl > dt { color: var(--as-ink-4); }
+  .as-dl > dd { display: flex; align-items: center; flex-wrap: wrap; gap: var(--as-sp-2); color: var(--as-ink-1); }
+
+  /* A 1px gap on a ruled background draws the grid, so no borders are needed
+   * on the cells themselves. */
+  .as-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: var(--as-line); }
+  .as-stat { padding: var(--as-sp-3) var(--as-sp-4); background: var(--as-canvas); }
+  .as-stat__key { color: var(--as-ink-4); font-size: var(--as-t-2xs); }
+  .as-stat__value {
+    margin-top: 2px;
+    color: var(--as-ink-1);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xl);
+    font-weight: var(--as-fw-medium);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Navigation · Breadcrumb
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-nav { display: grid; gap: 1px; }
+  .as-nav__section {
+    padding: var(--as-sp-3) var(--as-sp-3) var(--as-sp-1);
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .as-nav__item {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    padding: var(--as-sp-2) var(--as-sp-3);
+    border: 0;
+    border-radius: var(--as-r-sm);
+    background: none;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-md);
+    text-align: left;
+    text-decoration: none;
+  }
+  .as-nav__item:hover { background: var(--as-hover); color: var(--as-ink-1); }
+  .as-nav__item > svg { width: 15px; height: 15px; flex: none; }
+  .as-nav__item[aria-current] {
+    background: var(--as-hover);
+    color: var(--as-ink-1);
+    font-weight: var(--as-fw-medium);
+  }
+  .as-nav__item[aria-disabled="true"] { opacity: 0.42; }
+  .as-nav__badge {
+    margin-left: auto;
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .as-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    color: var(--as-ink-4);
+    font-size: var(--as-t-xs);
+  }
+  .as-breadcrumb a { color: var(--as-ink-3); text-decoration: none; }
+  .as-breadcrumb a:hover { color: var(--as-ink-1); }
+  .as-breadcrumb [aria-current] { color: var(--as-ink-1); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Accordion
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-accordion > details { border-bottom: 1px solid var(--as-rule); }
+  .as-accordion summary {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    padding: var(--as-sp-3) 0;
+    color: var(--as-ink-1);
+    font-size: var(--as-t-md);
+    font-weight: var(--as-fw-medium);
+    cursor: pointer;
+    list-style: none;
+  }
+  .as-accordion summary::-webkit-details-marker { display: none; }
+  .as-accordion summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-right: 1.4px solid var(--as-ink-4);
+    border-bottom: 1.4px solid var(--as-ink-4);
+    transform: rotate(45deg) translate(-2px, -2px);
+    transition: transform var(--as-dur-base) var(--as-ease-out);
+  }
+  .as-accordion details[open] summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+  .as-accordion__body { padding: 0 0 var(--as-sp-4); color: var(--as-ink-3); font-size: var(--as-t-sm); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Avatar
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-avatar {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border: 1px solid var(--as-line);
+    border-radius: 50%;
+    background: var(--as-control);
+    color: var(--as-ink-3);
+    font-size: var(--as-t-xs);
+    overflow: hidden;
+  }
+  .as-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .as-avatar--sm { width: 22px; height: 22px; font-size: var(--as-t-2xs); }
+  .as-avatar--lg { width: 40px; height: 40px; font-size: var(--as-t-md); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Progress · Skeleton
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-progress {
+    height: 3px;
+    border-radius: var(--as-r-pill);
+    background: var(--as-sunken);
+    overflow: hidden;
+  }
+  .as-progress__bar {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--as-accent);
+    transition: width var(--as-dur-slow) var(--as-ease-out);
+  }
+
+  .as-skeleton {
+    border-radius: var(--as-r-sm);
+    background: var(--as-sunken);
+    animation: as-pulse 1.6s var(--as-ease-inout) infinite;
+  }
+  @keyframes as-pulse { 50% { opacity: 0.5; } }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Alert · Toast
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-alert {
+    display: flex;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-3) var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-md);
+    font-size: var(--as-t-sm);
+  }
+  .as-alert > svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+  .as-alert__title { font-family: var(--as-font-sans); font-weight: var(--as-fw-medium); }
+  .as-alert--ok { border-color: var(--as-ok-line); background: var(--as-ok-surface); color: var(--as-ok-ink); }
+  .as-alert--warn { border-color: var(--as-warn-line); background: var(--as-warn-surface); color: var(--as-warn-ink); }
+  .as-alert--danger { border-color: var(--as-danger-line); background: var(--as-danger-surface); color: var(--as-danger-ink); }
+
+  .as-toast {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-3) var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-md);
+    background: var(--as-control);
+    color: var(--as-ink-1);
+    font-size: var(--as-t-sm);
+    box-shadow: var(--as-shadow-popover);
+    z-index: var(--as-z-toast);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Empty state · Pagination
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-8) var(--as-sp-5);
+    border: 1px dashed var(--as-line);
+    border-radius: var(--as-r-lg);
+    text-align: center;
+  }
+  .as-empty__title { color: var(--as-ink-3); font-size: var(--as-t-md); }
+  .as-empty__hint { color: var(--as-ink-4); font-size: var(--as-t-xs); }
+
+  .as-pagination { display: flex; align-items: center; gap: var(--as-sp-1); }
+  .as-pagination button {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 var(--as-sp-2);
+    border: 1px solid transparent;
+    border-radius: var(--as-r-pill);
+    background: none;
+    color: var(--as-ink-3);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .as-pagination button:hover { background: var(--as-hover); color: var(--as-ink-1); }
+  .as-pagination button[aria-current] {
+    background: var(--as-accent);
+    border-color: var(--as-accent);
+    color: var(--as-on-accent);
+  }
+
+  .as-more {
+    width: 100%;
+    height: 36px;
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    background: none;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+  }
+  .as-more:hover { background: var(--as-hover); color: var(--as-ink-1); }
+  .as-more .as-num { font-family: var(--as-font-mono); font-variant-numeric: tabular-nums; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Toggle
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-toggle {
+    --as-h: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--as-sp-2);
+    height: var(--as-h);
+    min-width: var(--as-h);
+    padding: 0 var(--as-sp-3);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    background: none;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+  }
+  .as-toggle:hover { background: var(--as-hover); color: var(--as-ink-1); }
+  .as-toggle[aria-pressed="true"] {
+    background: var(--as-accent);
+    border-color: var(--as-accent);
+    color: var(--as-on-accent);
+  }
+  .as-toggle--sm { --as-h: 26px; font-size: var(--as-t-xs); }
+
+  /* Button group — segmented actions that stay square where they meet. */
+  .as-btn-group { display: inline-flex; }
+  .as-btn-group > .as-btn { border-radius: 0; border-color: var(--as-line); }
+  .as-btn-group > .as-btn:first-child {
+    border-start-start-radius: var(--as-r-pill);
+    border-end-start-radius: var(--as-r-pill);
+  }
+  .as-btn-group > .as-btn:last-child {
+    border-start-end-radius: var(--as-r-pill);
+    border-end-end-radius: var(--as-r-pill);
+  }
+  .as-btn-group > .as-btn + .as-btn { margin-left: -1px; }
+  .as-btn-group > .as-btn:hover { position: relative; z-index: 1; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Collapsible
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-collapsible > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+    cursor: pointer;
+    list-style: none;
+  }
+  .as-collapsible > summary::-webkit-details-marker { display: none; }
+  .as-collapsible > summary::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-right: 1.4px solid currentColor;
+    border-bottom: 1.4px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform var(--as-dur-base) var(--as-ease-out);
+  }
+  .as-collapsible[open] > summary::before { transform: rotate(45deg); }
+  .as-collapsible__body { margin-top: var(--as-sp-3); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Command palette (shadcn: Command)
+   *
+   * A listbox with a search field welded to its top. The search never gets a
+   * border of its own — the palette's edge is the only frame in play.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-command {
+    width: min(520px, 100%);
+    border: 1px solid var(--as-line-strong);
+    border-radius: var(--as-r-lg);
+    background: var(--as-elevated);
+    box-shadow: var(--as-shadow-modal);
+    overflow: hidden;
+  }
+  .as-command__search {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-3) var(--as-sp-4);
+    border-bottom: 1px solid var(--as-rule);
+    color: var(--as-ink-4);
+  }
+  .as-command__search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    color: var(--as-ink-1);
+    font-size: var(--as-t-lg);
+    outline: none;
+  }
+  .as-command__list { max-height: 300px; overflow-y: auto; padding: var(--as-sp-1); }
+  .as-command__empty {
+    padding: var(--as-sp-8) var(--as-sp-4);
+    color: var(--as-ink-4);
+    font-size: var(--as-t-sm);
+    text-align: center;
+  }
+  .as-command__footer {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-2) var(--as-sp-4);
+    border-top: 1px solid var(--as-rule);
+    color: var(--as-ink-4);
+    font-size: var(--as-t-2xs);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Calendar · Date picker
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-calendar { width: max-content; font-size: var(--as-t-sm); }
+  .as-calendar__header {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    margin-bottom: var(--as-sp-3);
+  }
+  .as-calendar__month {
+    flex: 1;
+    text-align: center;
+    color: var(--as-ink-1);
+    font-weight: var(--as-fw-medium);
+  }
+  .as-calendar__grid {
+    display: grid;
+    grid-template-columns: repeat(7, 32px);
+    gap: 2px;
+  }
+  .as-calendar__weekday {
+    display: grid;
+    place-items: center;
+    height: 26px;
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+  }
+  .as-calendar__day {
+    display: grid;
+    place-items: center;
+    height: 32px;
+    border: 0;
+    border-radius: var(--as-r-sm);
+    background: none;
+    color: var(--as-ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .as-calendar__day:hover { background: var(--as-hover); color: var(--as-ink-1); }
+  .as-calendar__day[aria-selected="true"] {
+    background: var(--as-accent);
+    color: var(--as-on-accent);
+    font-weight: var(--as-fw-medium);
+  }
+  /* A range keeps square inner edges so the run reads as one span. */
+  .as-calendar__day.is-in-range { background: var(--as-accent-soft); border-radius: 0; }
+  .as-calendar__day.is-range-start { border-radius: var(--as-r-sm) 0 0 var(--as-r-sm); }
+  .as-calendar__day.is-range-end { border-radius: 0 var(--as-r-sm) var(--as-r-sm) 0; }
+  .as-calendar__day.is-outside { color: var(--as-ink-4); opacity: 0.5; }
+  .as-calendar__day.is-today { box-shadow: inset 0 0 0 1px var(--as-line-strong); }
+  .as-calendar__day:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Input OTP
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-otp { display: inline-flex; align-items: center; gap: var(--as-sp-2); }
+  .as-otp__slot {
+    width: 38px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-md);
+    background: var(--as-control);
+    color: var(--as-ink-1);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xl);
+    text-align: center;
+  }
+  .as-otp__slot.is-active { border-color: var(--as-accent); box-shadow: 0 0 0 1px var(--as-accent); }
+  .as-otp__separator { color: var(--as-ink-4); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Form
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-form { display: grid; gap: var(--as-sp-5); }
+  .as-form__row { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--as-sp-3); }
+  .as-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: var(--as-sp-3); }
+  .as-fieldset > legend {
+    padding: 0 0 var(--as-sp-2);
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .as-form__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--as-sp-2);
+    padding-top: var(--as-sp-4);
+    border-top: 1px solid var(--as-rule);
+  }
+  .as-required { color: var(--as-danger-ink); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Menubar · Navigation menu
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-menubar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: var(--as-sp-1);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-md);
+  }
+  .as-menubar > button {
+    padding: var(--as-sp-1) var(--as-sp-3);
+    border: 0;
+    border-radius: var(--as-r-sm);
+    background: none;
+    color: var(--as-ink-2);
+    font-size: var(--as-t-sm);
+  }
+  .as-menubar > button:hover,
+  .as-menubar > button[aria-expanded="true"] {
+    background: var(--as-hover);
+    color: var(--as-ink-1);
+  }
+
+  .as-navmenu { display: flex; align-items: center; gap: var(--as-sp-1); }
+  .as-navmenu > a,
+  .as-navmenu > button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--as-sp-1);
+    padding: var(--as-sp-2) var(--as-sp-3);
+    border: 0;
+    border-radius: var(--as-r-sm);
+    background: none;
+    color: var(--as-ink-3);
+    font-size: var(--as-t-sm);
+    text-decoration: none;
+  }
+  .as-navmenu > a:hover,
+  .as-navmenu > button:hover { background: var(--as-hover); color: var(--as-ink-1); }
+  .as-navmenu__panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(180px, 1fr));
+    gap: var(--as-sp-1);
+    padding: var(--as-sp-2);
+    border: 1px solid var(--as-line-strong);
+    border-radius: var(--as-r-lg);
+    background: var(--as-elevated);
+    box-shadow: var(--as-shadow-popover);
+  }
+  .as-navmenu__link {
+    display: grid;
+    gap: 2px;
+    padding: var(--as-sp-3);
+    border-radius: var(--as-r-sm);
+    text-decoration: none;
+  }
+  .as-navmenu__link:hover { background: var(--as-hover); }
+  .as-navmenu__link strong { color: var(--as-ink-1); font-size: var(--as-t-sm); font-weight: var(--as-fw-medium); }
+  .as-navmenu__link span { color: var(--as-ink-4); font-size: var(--as-t-xs); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Scroll area · Resizable · Aspect ratio
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-scroll {
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--as-line-strong) transparent;
+  }
+  .as-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+  .as-scroll::-webkit-scrollbar-track { background: transparent; }
+  .as-scroll::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: var(--as-r-pill);
+    background: var(--as-line-strong);
+    background-clip: content-box;
+  }
+
+  .as-resizable { display: flex; align-items: stretch; }
+  .as-resizable__handle {
+    position: relative;
+    flex: none;
+    width: 9px;
+    border: 0;
+    background: none;
+    cursor: col-resize;
+  }
+  .as-resizable__handle::before {
+    content: "";
+    position: absolute;
+    inset: 0 4px;
+    background: var(--as-line);
+  }
+  .as-resizable__handle:hover::before { background: var(--as-accent); }
+  .as-resizable--vertical { flex-direction: column; }
+  .as-resizable--vertical .as-resizable__handle { width: auto; height: 9px; cursor: row-resize; }
+  .as-resizable--vertical .as-resizable__handle::before { inset: 4px 0; }
+
+  .as-ratio { position: relative; overflow: hidden; border-radius: var(--as-r-md); }
+  .as-ratio > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .as-ratio--square { aspect-ratio: 1; }
+  .as-ratio--video { aspect-ratio: 16 / 9; }
+  .as-ratio--portrait { aspect-ratio: 3 / 4; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Carousel
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-carousel { position: relative; }
+  .as-carousel__track {
+    display: flex;
+    gap: var(--as-sp-3);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .as-carousel__track::-webkit-scrollbar { display: none; }
+  .as-carousel__slide { flex: 0 0 auto; scroll-snap-align: start; }
+  .as-carousel__nav {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    margin-top: var(--as-sp-3);
+  }
+  .as-carousel__dots { display: flex; gap: var(--as-sp-1); margin-left: auto; }
+  .as-carousel__dot {
+    width: 5px;
+    height: 5px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--as-line-strong);
+    padding: 0;
+  }
+  .as-carousel__dot[aria-current="true"] { background: var(--as-accent); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Data table toolbar
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-table-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    padding-bottom: var(--as-sp-3);
+  }
+  .as-table-toolbar__count {
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .as-table th.as-th-sortable { cursor: pointer; }
+  .as-table th.as-th-sortable:hover { color: var(--as-ink-2); }
+  .as-table th[aria-sort] { color: var(--as-ink-1); }
+  .as-table th[aria-sort]::after {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin-left: var(--as-sp-2);
+    border-right: 1.2px solid currentColor;
+    border-bottom: 1.2px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .as-table th[aria-sort="descending"]::after { transform: translateY(1px) rotate(-135deg); }
+  .as-table tbody tr[aria-selected="true"] { background: var(--as-accent-soft); }
+  .as-table td.as-td-tight,
+  .as-table th.as-th-tight { width: 1%; white-space: nowrap; }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Timeline · Tree · Stepper
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-timeline { display: grid; gap: 0; }
+  .as-timeline__item {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    padding: 0 0 var(--as-sp-5) var(--as-sp-5);
+    border-left: 1px solid var(--as-line);
+  }
+  .as-timeline__item:last-child { border-left-color: transparent; padding-bottom: 0; }
+  .as-timeline__item::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: -4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--as-line-strong);
+  }
+  .as-timeline__item.is-current::before { background: var(--as-accent); }
+  .as-timeline__time {
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+  }
+  .as-timeline__title { color: var(--as-ink-1); font-size: var(--as-t-sm); }
+  .as-timeline__note { color: var(--as-ink-3); font-size: var(--as-t-xs); }
+
+  .as-tree { font-size: var(--as-t-sm); }
+  .as-tree ul { list-style: none; padding-left: var(--as-sp-4); margin: 0; }
+  .as-tree li { position: relative; }
+  .as-tree__node {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-2);
+    padding: var(--as-sp-1) var(--as-sp-2);
+    border-radius: var(--as-r-sm);
+    color: var(--as-ink-2);
+  }
+  .as-tree__node:hover { background: var(--as-hover); color: var(--as-ink-1); }
+  .as-tree__node[aria-selected="true"] { background: var(--as-accent-soft); color: var(--as-ink-1); }
+  .as-tree__twist {
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-right: 1.3px solid var(--as-ink-4);
+    border-bottom: 1.3px solid var(--as-ink-4);
+    transform: rotate(-45deg);
+  }
+  .as-tree__twist.is-open { transform: rotate(45deg); }
+  .as-tree__count {
+    margin-left: auto;
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .as-stepper { display: flex; align-items: center; gap: var(--as-sp-3); }
+  .as-stepper__step { display: flex; align-items: center; gap: var(--as-sp-2); }
+  .as-stepper__marker {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border: 1px solid var(--as-line-strong);
+    border-radius: 50%;
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+  }
+  .as-stepper__label { color: var(--as-ink-4); font-size: var(--as-t-sm); }
+  .as-stepper__step.is-current .as-stepper__marker {
+    background: var(--as-accent);
+    border-color: var(--as-accent);
+    color: var(--as-on-accent);
+  }
+  .as-stepper__step.is-current .as-stepper__label { color: var(--as-ink-1); font-weight: var(--as-fw-medium); }
+  .as-stepper__step.is-done .as-stepper__marker { border-color: var(--as-accent); color: var(--as-ink-1); }
+  .as-stepper__step.is-done .as-stepper__label { color: var(--as-ink-2); }
+  .as-stepper__bar { flex: 1; height: 1px; min-width: 20px; background: var(--as-line); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Dropzone · Code · Banner
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-dropzone {
+    display: grid;
+    justify-items: center;
+    gap: var(--as-sp-2);
+    padding: var(--as-sp-8) var(--as-sp-5);
+    border: 1px dashed var(--as-line-strong);
+    border-radius: var(--as-r-lg);
+    background: var(--as-control);
+    text-align: center;
+  }
+  .as-dropzone.is-over { border-color: var(--as-accent); background: var(--as-accent-soft); }
+  .as-dropzone__title { color: var(--as-ink-2); font-size: var(--as-t-sm); }
+  .as-dropzone__hint { color: var(--as-ink-4); font-size: var(--as-t-xs); }
+
+  .as-code {
+    overflow-x: auto;
+    padding: var(--as-sp-4);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-md);
+    background: var(--as-sunken);
+    color: var(--as-ink-2);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xs);
+    line-height: var(--as-lh-relaxed);
+  }
+  .as-code .as-code__mark { color: var(--as-ink-1); }
+
+  .as-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--as-sp-3);
+    padding: var(--as-sp-3) var(--as-sp-5);
+    border-bottom: 1px solid var(--as-rule);
+    background: var(--as-control);
+    color: var(--as-ink-2);
+    font-size: var(--as-t-sm);
+  }
+  .as-banner__actions { margin-left: auto; display: flex; gap: var(--as-sp-2); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Sparkline · Meter
+   *
+   * Charts stay monochrome like everything else; the mark is ink and emphasis
+   * comes from weight, not hue.
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-sparkline { display: block; width: 100%; height: 34px; overflow: visible; }
+  .as-sparkline path { fill: none; stroke: var(--as-ink-2); stroke-width: 1.5; }
+  .as-sparkline .as-sparkline__area { fill: var(--as-accent-soft); stroke: none; }
+  .as-sparkline circle { fill: var(--as-accent); }
+
+  .as-meter { display: grid; gap: var(--as-sp-2); }
+  .as-meter__head { display: flex; align-items: baseline; gap: var(--as-sp-2); }
+  .as-meter__label { color: var(--as-ink-3); font-size: var(--as-t-xs); }
+  .as-meter__value {
+    margin-left: auto;
+    color: var(--as-ink-1);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .as-meter__track { height: 6px; border-radius: var(--as-r-pill); background: var(--as-sunken); }
+  .as-meter__bar { height: 100%; border-radius: inherit; background: var(--as-ink-2); }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+   * Prose (shadcn: Typography)
+   * ───────────────────────────────────────────────────────────────────────*/
+  .as-prose { max-width: 68ch; color: var(--as-ink-2); line-height: var(--as-lh-relaxed); }
+  .as-prose > * + * { margin-top: var(--as-sp-4); }
+  .as-prose h2, .as-prose h3 { color: var(--as-ink-1); }
+  .as-prose > h2 { margin-top: var(--as-sp-8); }
+  .as-prose > h3 { margin-top: var(--as-sp-6); }
+  .as-prose strong { color: var(--as-ink-1); font-weight: var(--as-fw-medium); }
+  .as-prose ul, .as-prose ol { padding-left: var(--as-sp-5); }
+  .as-prose li + li { margin-top: var(--as-sp-2); }
+  .as-prose blockquote {
+    padding-left: var(--as-sp-4);
+    border-left: 2px solid var(--as-line);
+    color: var(--as-ink-3);
+  }
+  .as-prose code {
+    padding: 1px var(--as-sp-1);
+    border-radius: var(--as-r-xs);
+    background: var(--as-sunken);
+  }
+  .as-prose figcaption { color: var(--as-ink-4); font-size: var(--as-t-xs); }
+}
+

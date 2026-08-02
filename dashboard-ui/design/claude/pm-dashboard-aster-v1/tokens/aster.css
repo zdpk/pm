@@ -1,0 +1,18 @@
+/* aster — everything, in cascade order.
+ *
+ * Import this for the full system:
+ *     import "aster";
+ *
+ * Or take the pieces if you already own a reset:
+ *     import "aster/tokens.css";
+ *     import "aster/components.css";
+ *
+ * The layer order is declared here so consuming apps can slot their own work
+ * around it — anything in a later layer, or in no layer at all, wins over
+ * these rules without needing !important or an escalated selector.
+ */
+@layer aster.tokens, aster.base, aster.components, aster.utilities;
+
+@import "./tokens.css";
+@import "./base.css";
+@import "./components.css";

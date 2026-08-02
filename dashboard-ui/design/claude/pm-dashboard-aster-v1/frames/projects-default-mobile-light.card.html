@@ -1,0 +1,246 @@
+<!-- @dsCard group="Projects" viewport="390x844" name="기본 · mobile · light" subtitle="#/projects · 프로젝트 7 · 필터 없음 · 390×844" -->
+<!doctype html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects · 기본 — PM dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body style="min-height:844px">
+<header class="pm-shell">
+  <div class="pm-shell__inner">
+    <div class="pm-shell__brand">
+      <a class="pm-wordmark" href="#/processes" aria-label="PM dashboard home">PM</a>
+      <nav class="pm-nav" aria-label="Dashboard views">
+        <a class="pm-nav__link" href="#/processes">Processes</a>
+        <a class="pm-nav__link" href="#/projects" aria-current="page">Projects</a>
+      </nav>
+    </div>
+    <div class="pm-rail" aria-label="Project portfolio summary">
+      <span class="pm-rail__label">Project portfolio</span>
+        <span class="pm-metric"><span class="pm-metric__value">7</span> projects</span>
+        <span class="pm-metric"><span class="pm-metric__value">6</span> configured</span>
+        <span class="pm-metric"><span class="pm-metric__value">9</span> active changes</span>
+        <span class="pm-metric is-attention"><span class="pm-metric__value">3</span> need attention</span>
+    </div>
+    <div class="pm-shell__theme">
+      <div class="as-segmented" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked="true" aria-label="Follow system theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Light theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button type="button" role="radio" aria-checked="false" aria-label="Dark theme"><svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      </div>
+    </div>
+    <div class="pm-shell__actions">
+      <button class="as-btn as-btn--secondary as-btn--sm" aria-pressed="false">
+        <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="4" height="18" rx="1"/><rect x="6" y="3" width="4" height="18" rx="1"/></svg><span class="pm-btn-label">Pause</span>
+      </button>
+      <button class="as-btn as-btn--secondary as-btn--sm">
+        <svg class="pm-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span class="pm-btn-label">Refresh</span>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="pm-main">
+  
+  <div class="pm-page-head">
+    <h1 id="page-title">Projects</h1>
+    <p>Product intent, technical configuration, active plans, delivery, validation, and source freshness across the managed portfolio.</p>
+  </div>
+  <section class="pm-section">
+    <div class="pm-filters">
+      <div class="pm-filters__row">
+        <button class="as-select"><span class="as-select__label">Workspace</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Status</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Stage</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Attention</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <label class="as-search">
+          <svg class="pm-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="search" placeholder="Search projects">
+        </label>
+      </div>
+      <div class="pm-filters__result">
+        <p aria-live="polite">Showing <strong>7</strong> of <strong>7</strong> projects</p>
+        
+      </div>
+    </div>
+    <div class="pm-project-cards">
+    <a class="pm-project-card" href="#/projects/personal/pm">
+        <span class="pm-identity">
+          <span class="pm-monogram" aria-hidden="true">P</span>
+          <span style="min-width:0">
+            <span class="pm-identity__name">PM</span>
+            <span class="pm-identity__path">personal / pm</span>
+          </span>
+        </span>
+        <p class="pm-summary" style="margin:0">Portable project registry, local development orchestrator, and project planning portfolio.</p>
+        <dl class="as-dl">
+          <dt>Product</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span></dd>
+          <dt>Stack</dt><dd>Rust / Axum · TypeScript / React / Vite</dd>
+          <dt>PRD</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Present</span></dd>
+          <dt>Planning</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Available</span></dd>
+          <dt>Validation</dt><dd><span class="as-badge">Unavailable</span></dd>
+          <dt>Delivery</dt><dd><span class="pm-changes">
+            <span class="pm-changes__count">2 active changes</span>
+            <span class="pm-change-chip" title="dashboard-aster-design-system: 3 / 14 tasks"><span class="pm-change-chip__id">dashboard-aster-design-system</span><span class="pm-change-chip__ratio">3 / 14</span></span>
+            <span class="pm-change-chip" title="embed-bundled-configs: 9 / 9 tasks"><span class="pm-change-chip__id">embed-bundled-configs</span><span class="pm-change-chip__ratio">9 / 9</span></span>
+            
+          </span></dd>
+        </dl>
+        <span class="pm-project-card__foot">
+          <span class="as-muted">Updated <time datetime="2026-08-02T09:12:00Z">Aug 2, 2026, 6:12 PM</time></span>
+          <span class="as-status as-status--danger">Needs attention</span>
+        </span>
+      </a>
+    <a class="pm-project-card" href="#/projects/prod/korion">
+        <span class="pm-identity">
+          <span class="pm-monogram" aria-hidden="true">K</span>
+          <span style="min-width:0">
+            <span class="pm-identity__name">Korion</span>
+            <span class="pm-identity__path">prod / korion</span>
+          </span>
+        </span>
+        <p class="pm-summary" style="margin:0">Visual vocabulary learning across Korean, Japanese and English, with a private studio for authoring the cards.</p>
+        <dl class="as-dl">
+          <dt>Product</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span></dd>
+          <dt>Stack</dt><dd>TypeScript / Next.js · Python / FastAPI</dd>
+          <dt>PRD</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Present</span></dd>
+          <dt>Planning</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Available</span></dd>
+          <dt>Validation</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Valid</span></dd>
+          <dt>Delivery</dt><dd><span class="pm-changes">
+            <span class="pm-changes__count">5 active changes</span>
+            <span class="pm-change-chip" title="add-character-authoring-modes: 22 / 26 tasks"><span class="pm-change-chip__id">add-character-authoring-modes</span><span class="pm-change-chip__ratio">22 / 26</span></span>
+            <span class="pm-change-chip" title="add-card-generation-queue-workbench: 30 / 35 tasks"><span class="pm-change-chip__id">add-card-generation-queue-workbench</span><span class="pm-change-chip__ratio">30 / 35</span></span>
+            <span class="pm-change-chip" title="add-character-direction-refinement-loop: 40 / 42 tasks"><span class="pm-change-chip__id">add-character-direction-refinement-loop</span><span class="pm-change-chip__ratio">40 / 42</span></span>
+            <span class="pm-changes__more">+2 more</span>
+          </span></dd>
+        </dl>
+        <span class="pm-project-card__foot">
+          <span class="as-muted">Updated <time datetime="2026-08-01T22:31:00Z">Aug 2, 2026, 7:31 AM</time></span>
+          <span class="as-status">No attention</span>
+        </span>
+      </a>
+    <a class="pm-project-card" href="#/projects/personal/social-manager">
+        <span class="pm-identity">
+          <span class="pm-monogram" aria-hidden="true">SM</span>
+          <span style="min-width:0">
+            <span class="pm-identity__name">Social Manager</span>
+            <span class="pm-identity__path">personal / social-manager</span>
+          </span>
+        </span>
+        <p class="pm-summary" style="margin:0">Scheduling, review and publication for the accounts Korion feeds.</p>
+        <dl class="as-dl">
+          <dt>Product</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span></dd>
+          <dt>Stack</dt><dd>TypeScript / Next.js</dd>
+          <dt>PRD</dt><dd><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Missing</span></dd>
+          <dt>Planning</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Available</span></dd>
+          <dt>Validation</dt><dd><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Invalid</span></dd>
+          <dt>Delivery</dt><dd><span class="pm-changes">
+            <span class="pm-changes__count">1 active change</span>
+            <span class="pm-change-chip" title="publish-scheduling: 4 / 18 tasks"><span class="pm-change-chip__id">publish-scheduling</span><span class="pm-change-chip__ratio">4 / 18</span></span>
+            
+          </span></dd>
+        </dl>
+        <span class="pm-project-card__foot">
+          <span class="as-muted">Updated <time datetime="2026-07-30T19:44:00Z">Jul 31, 2026, 4:44 AM</time></span>
+          <span class="as-status as-status--danger">Needs attention</span>
+        </span>
+      </a>
+    <a class="pm-project-card" href="#/projects/shared/aster">
+        <span class="pm-identity">
+          <span class="pm-monogram" aria-hidden="true">A</span>
+          <span style="min-width:0">
+            <span class="pm-identity__name">aster</span>
+            <span class="pm-identity__path">shared / aster</span>
+          </span>
+        </span>
+        <p class="pm-summary" style="margin:0">A monochrome CSS design system — chroma-zero neutrals, alpha hairlines instead of panels, ink as the accent.</p>
+        <dl class="as-dl">
+          <dt>Product</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span></dd>
+          <dt>Stack</dt><dd>CSS</dd>
+          <dt>PRD</dt><dd><span class="as-badge">Not Configured</span></dd>
+          <dt>Planning</dt><dd><span class="as-badge">Not Configured</span></dd>
+          <dt>Validation</dt><dd><span class="as-badge">No Active Changes</span></dd>
+          <dt>Delivery</dt><dd><span class="as-quiet">No active changes</span></dd>
+        </dl>
+        <span class="pm-project-card__foot">
+          <span class="as-muted">Updated <time datetime="2026-08-02T11:30:00Z">Aug 2, 2026, 8:30 PM</time></span>
+          <span class="as-status">No attention</span>
+        </span>
+      </a>
+    <a class="pm-project-card" href="#/projects/prod/topclass">
+        <span class="pm-identity">
+          <span class="pm-monogram" aria-hidden="true">T</span>
+          <span style="min-width:0">
+            <span class="pm-identity__name">topclass</span>
+            <span class="pm-identity__path">prod / topclass</span>
+          </span>
+        </span>
+        <p class="pm-summary" style="margin:0">Global rankings remixed into editorial cards and short-form stories.</p>
+        <dl class="as-dl">
+          <dt>Product</dt><dd><span class="as-badge as-badge--tentative"><span class="as-badge__dot"></span>Paused</span></dd>
+          <dt>Stack</dt><dd>TypeScript / Next.js</dd>
+          <dt>PRD</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Present</span></dd>
+          <dt>Planning</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Available</span></dd>
+          <dt>Validation</dt><dd><span class="as-badge">No Active Changes</span></dd>
+          <dt>Delivery</dt><dd><span class="as-quiet">No active changes</span></dd>
+        </dl>
+        <span class="pm-project-card__foot">
+          <span class="as-muted">Updated <time datetime="2026-06-18T07:05:00Z">Jun 18, 2026, 4:05 PM</time></span>
+          <span class="as-status">No attention</span>
+        </span>
+      </a>
+    <a class="pm-project-card" href="#/projects/personal/stock-analyzer">
+        <span class="pm-identity">
+          <span class="pm-monogram" aria-hidden="true">SA</span>
+          <span style="min-width:0">
+            <span class="pm-identity__name">stock-analyzer</span>
+            <span class="pm-identity__path">personal / stock-analyzer</span>
+          </span>
+        </span>
+        <p class="pm-summary" style="margin:0">No product summary</p>
+        <dl class="as-dl">
+          <dt>Product</dt><dd><span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>Invalid</span></dd>
+          <dt>Stack</dt><dd>Missing</dd>
+          <dt>PRD</dt><dd><span class="as-badge">Not Configured</span></dd>
+          <dt>Planning</dt><dd><span class="as-badge">Not Configured</span></dd>
+          <dt>Validation</dt><dd><span class="as-badge">No Active Changes</span></dd>
+          <dt>Delivery</dt><dd><span class="as-quiet">No active changes</span></dd>
+        </dl>
+        <span class="pm-project-card__foot">
+          <span class="as-muted">Updated <time datetime="2026-05-02T13:21:00Z">May 2, 2026, 10:21 PM</time></span>
+          <span class="as-status as-status--danger">Needs attention</span>
+        </span>
+      </a>
+    <a class="pm-project-card" href="#/projects/personal/i-learn">
+        <span class="pm-identity">
+          <span class="pm-monogram" aria-hidden="true">IL</span>
+          <span style="min-width:0">
+            <span class="pm-identity__name">i-learn</span>
+            <span class="pm-identity__path">personal / i-learn</span>
+          </span>
+        </span>
+        <p class="pm-summary" style="margin:0">Spaced-repetition reading practice built on the Korion card set.</p>
+        <dl class="as-dl">
+          <dt>Product</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Active</span></dd>
+          <dt>Stack</dt><dd>TypeScript / Next.js</dd>
+          <dt>PRD</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Present</span></dd>
+          <dt>Planning</dt><dd><span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Available</span></dd>
+          <dt>Validation</dt><dd><span class="as-badge">Unavailable</span></dd>
+          <dt>Delivery</dt><dd><span class="pm-changes">
+            <span class="pm-changes__count">1 active change</span>
+            <span class="pm-change-chip" title="reading-session-loop: No tasks tasks"><span class="pm-change-chip__id">reading-session-loop</span><span class="pm-change-chip__ratio">No tasks</span></span>
+            
+          </span></dd>
+        </dl>
+        <span class="pm-project-card__foot">
+          <span class="as-muted">Updated <time datetime="2026-07-22T15:40:00Z">Jul 23, 2026, 12:40 AM</time></span>
+          <span class="as-status">No attention</span>
+        </span>
+      </a>
+  </div>
+  </section>
+  <p class="pm-footnote">Portfolio snapshot generated Aug 2, 2026, 9:15 AM. This view is read-only.</p>
+</main>
+</body></html>

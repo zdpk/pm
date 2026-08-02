@@ -1,0 +1,198 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * aster · tokens
+ *
+ * A monochrome UI system. Three properties define it:
+ *
+ *   1. Chroma 0. Every surface and ink token is a pure neutral, so whatever
+ *      content the app shows — photographs, illustrations, charts — is the
+ *      only coloured thing on screen.
+ *   2. Borders are alpha over ink, never a fixed hex. One declaration is
+ *      correct in both themes, which is why no --border-dark exists here.
+ *   3. The accent is the ink itself: a black button on light, white on dark.
+ *      Hue is reserved for status, so colour always carries meaning.
+ *
+ * Anchors marked ◆ were measured from grokipedia.com rather than invented.
+ * Every ink × surface pair is verified by scripts/contrast.ts in both themes.
+ *
+ * Theming: light-dark() resolves against color-scheme, so following the OS
+ * costs no JavaScript. Setting data-theme on the root forces one side.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer aster.tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* ── primitives ──────────────────────────────────────────────────────
+     * One neutral ramp at chroma 0. Prefer the semantic tokens below in
+     * app code; reach in here only to define a new semantic token.        */
+    --as-n-0:    #ffffff;
+    --as-n-25:   #fcfcfc;  /* ◆ light canvas / dark ink */
+    --as-n-50:   #f7f7f7;  /* ◆ light control fill */
+    --as-n-100:  #f0f0f0;
+    --as-n-150:  #e8e8e8;
+    --as-n-200:  #e0e0e0;
+    --as-n-300:  #c4c4c4;
+    --as-n-400:  #9e9e9e;  /* ◆ dark muted body */
+    --as-n-500:  #808080;
+    --as-n-600:  #636363;  /* ◆ light muted body */
+    --as-n-700:  #4a4a4a;
+    --as-n-800:  #333333;
+    --as-n-850:  #262626;
+    --as-n-900:  #1e1e1e;
+    --as-n-925:  #141414;  /* ◆ dark canvas */
+    --as-n-950:  #0d0d0d;
+    --as-n-1000: #050505;  /* ◆ light ink */
+
+    /* Status ramps — the only chroma in the system. */
+    --as-ok-600: #146c4e;    --as-ok-500: #2c9c72;    --as-ok-400: #56c79b;
+    --as-ok-50:  #eaf6f0;    --as-ok-900: #0f2620;
+    --as-warn-600: #7a5310;  --as-warn-500: #bf7a16;  --as-warn-400: #e0a83e;
+    --as-warn-50:  #fdf6e7;  --as-warn-900: #2a2210;
+    --as-danger-600: #a12f3b; --as-danger-500: #d6535f; --as-danger-400: #f2818c;
+    --as-danger-50: #fdf2f3; --as-danger-900: #2e1418;
+
+    /* The lone chromatic accent, used at low alpha under links. */
+    --as-link-600: 0 77 255;
+    --as-link-400: 90 140 255;
+
+    /* ── surfaces ────────────────────────────────────────────────────────
+     * There is deliberately no "panel". The system separates with hairlines
+     * instead of boxes, so canvas is nearly every background.
+     *
+     * "elevated" is the exception: menus, popovers and dialogs float above
+     * the page and need to read as a separate layer, which canvas-on-canvas
+     * never does in light mode.                                           */
+    --as-canvas:   light-dark(var(--as-n-25),  var(--as-n-925));
+    --as-control:  light-dark(var(--as-n-50),  var(--as-n-900));
+    --as-sunken:   light-dark(var(--as-n-100), var(--as-n-950));
+    --as-elevated: light-dark(var(--as-n-0),   var(--as-n-900));
+    --as-hover:    light-dark(rgb(5 5 5 / 0.04), rgb(252 252 252 / 0.05));
+    --as-active:   light-dark(rgb(5 5 5 / 0.08), rgb(252 252 252 / 0.10));
+    --as-scrim:    light-dark(rgb(5 5 5 / 0.32), rgb(0 0 0 / 0.62));
+    --as-inverse:  light-dark(var(--as-n-1000), var(--as-n-25));
+
+    /* Backing for content media, and the one surface that does NOT follow the
+     * theme. Illustrations and product shots are usually drawn on white and
+     * often ship with transparency; on a themed backing they look fine in
+     * light mode and then vanish into the page in dark. Override only if your
+     * media is guaranteed opaque. */
+    --as-media: #ffffff;
+
+    /* ── borders ─────────────────────────────────────────────────────────
+     * Alpha over ink, so a border never has to be re-picked per theme.
+     *
+     * Each arm carries its own rgb() rather than sharing channels through a
+     * variable: light-dark() is a <color> function and cannot be nested as
+     * raw channel values inside rgb(). Written that way the value is invalid,
+     * the whole border shorthand is dropped, and the browser silently falls
+     * back to a 3px currentColor border — which looks like a design choice
+     * rather than a bug.                                                   */
+    --as-rule:        light-dark(rgb(5 5 5 / 0.07), rgb(252 252 252 / 0.09));
+    --as-line:        light-dark(rgb(5 5 5 / 0.12), rgb(252 252 252 / 0.14));
+    --as-line-strong: light-dark(rgb(5 5 5 / 0.20), rgb(252 252 252 / 0.24));
+
+    /* ── ink ─────────────────────────────────────────────────────────────
+     * ink-1..3 clear WCAG AA on every surface. ink-4 is decorative — icons,
+     * dividers, disabled glyphs — and must never carry body copy.         */
+    --as-ink-1: light-dark(var(--as-n-1000), var(--as-n-25));
+    --as-ink-2: light-dark(var(--as-n-700),  var(--as-n-300));
+    --as-ink-3: light-dark(var(--as-n-600),  var(--as-n-400));
+    --as-ink-4: light-dark(var(--as-n-500),  var(--as-n-500));
+
+    /* ── accent = ink ────────────────────────────────────────────────────*/
+    --as-accent:        light-dark(var(--as-n-1000), var(--as-n-25));
+    --as-accent-hover:  light-dark(var(--as-n-900),  var(--as-n-0));
+    --as-accent-soft:   light-dark(rgb(5 5 5 / 0.07), rgb(252 252 252 / 0.10));
+    --as-accent-line:   light-dark(rgb(5 5 5 / 0.16), rgb(252 252 252 / 0.20));
+    --as-on-accent:     light-dark(var(--as-n-25), var(--as-n-1000));
+
+    /* ── links · focus ───────────────────────────────────────────────────*/
+    --as-link-underline: light-dark(
+      rgb(var(--as-link-600) / 0.30),
+      rgb(var(--as-link-400) / 0.40)
+    );
+    --as-focus: light-dark(var(--as-n-1000), var(--as-n-25));
+
+    /* ── status ──────────────────────────────────────────────────────────*/
+    --as-ok-ink:     light-dark(var(--as-ok-600), var(--as-ok-400));
+    --as-ok-surface: light-dark(var(--as-ok-50),  var(--as-ok-900));
+    --as-ok-line:    light-dark(#bfe0cf, #1d4536);
+
+    --as-warn-ink:     light-dark(var(--as-warn-600), var(--as-warn-400));
+    --as-warn-surface: light-dark(var(--as-warn-50),  var(--as-warn-900));
+    --as-warn-line:    light-dark(#ebd6ac, #4a3a17);
+
+    --as-danger-ink:     light-dark(var(--as-danger-600), var(--as-danger-400));
+    --as-danger-surface: light-dark(var(--as-danger-50),  var(--as-danger-900));
+    --as-danger-line:    light-dark(#edc9ce, #522128);
+
+    /* ── radius ◆ ────────────────────────────────────────────────────────
+     * Controls are fully round; only containers and media are boxes.      */
+    --as-r-pill: 9999px;
+    --as-r-xs: 4px;  --as-r-sm: 8px;  --as-r-md: 10px;
+    --as-r-lg: 14px; --as-r-xl: 16px;
+
+    /* ── spacing ─────────────────────────────────────────────────────────*/
+    --as-sp-1: 4px;   --as-sp-2: 8px;   --as-sp-3: 12px;  --as-sp-4: 16px;
+    --as-sp-5: 20px;  --as-sp-6: 24px;  --as-sp-8: 32px;  --as-sp-10: 40px;
+    --as-sp-12: 48px; --as-sp-16: 64px;
+
+    /* ── type ────────────────────────────────────────────────────────────
+     * Serif headings, sans body, monospace for anything countable — ids,
+     * counts, versions, timestamps.
+     *
+     * All three are free Google Fonts. Noto Serif KR and Noto Sans KR each
+     * carry Hangul *and* Latin, so a heading never splits across two faces
+     * mid-line — the failure mode of pairing a Latin-only serif like Georgia
+     * with a Korean fallback. Load them with next/font (see README) or with
+     * aster/fonts.css; the stacks degrade to system faces either way.   */
+    --as-font-serif: "Noto Serif KR", Georgia, serif;
+    --as-font-sans:  "Noto Sans KR", system-ui, -apple-system, sans-serif;
+    --as-font-mono:  "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* 10px floor: below that, Hangul loses stroke definition entirely. */
+    --as-t-2xs: 10px; --as-t-xs: 11px;  --as-t-sm: 12px;  --as-t-md: 13px;
+    --as-t-lg:  14px; --as-t-xl: 17px;  --as-t-2xl: 21px; --as-t-3xl: 28px;
+    --as-t-4xl: clamp(28px, 3vw, 34px);
+
+    --as-lh-tight: 1.25; --as-lh-normal: 1.5; --as-lh-relaxed: 1.65;
+    --as-fw-normal: 400; --as-fw-medium: 500;
+    --as-fw-semibold: 600; --as-fw-bold: 700;
+
+    /* ── elevation ───────────────────────────────────────────────────────
+     * Only detached surfaces cast a shadow; everything in flow uses --as-rule.
+     *
+     * light-dark() takes colours, not whole shadow values, so the theming
+     * happens on the colour token and the geometry stays shared.           */
+    --as-shadow-color:  light-dark(rgb(5 5 5 / 0.12), rgb(0 0 0 / 0.55));
+    --as-shadow-ambient: light-dark(rgb(5 5 5 / 0.05), rgb(0 0 0 / 0.35));
+    --as-shadow-popover:
+      0 1px 2px var(--as-shadow-ambient), 0 6px 20px var(--as-shadow-color);
+    --as-shadow-modal:
+      0 2px 6px var(--as-shadow-ambient), 0 16px 48px var(--as-shadow-color);
+    --as-shadow-raised: 0 1px 2px var(--as-shadow-ambient);
+
+    /* ── z-index · motion ────────────────────────────────────────────────*/
+    --as-z-base: 0;    --as-z-sticky: 20;  --as-z-nav: 40;
+    --as-z-overlay: 50; --as-z-popover: 60; --as-z-toast: 80;
+
+    --as-dur-fast: 120ms; --as-dur-base: 160ms; --as-dur-slow: 240ms;
+    --as-ease-out: cubic-bezier(0.2, 0.9, 0.3, 1);
+    --as-ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* An explicit choice overrides the OS preference. light-dark() resolves
+   * against color-scheme, so these two rules are the whole toggle. */
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"]  { color-scheme: dark; }
+
+  /* Theme any subtree against the page.
+   *
+   * light-dark() resolves where a token is *used*, not where it is declared,
+   * so flipping color-scheme on a container re-resolves every token beneath
+   * it — including --as-rule and friends, which derive their alpha from
+   * --as-ink-rgb. No values are duplicated to make this work. Useful for a
+   * preview pane, a side-by-side comparison, or an inverted callout. */
+  .as-light { color-scheme: light; }
+  .as-dark  { color-scheme: dark; }
+}

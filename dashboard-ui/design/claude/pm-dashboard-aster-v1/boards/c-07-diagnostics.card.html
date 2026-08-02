@@ -1,0 +1,81 @@
+<!-- @dsCard group="Feedback" viewport="1280x900" name="C-07 · 진단" subtitle="error · warning · info" -->
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>C-07 · 진단 — PM dashboard on aster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body class="card">
+<header class="card-head">
+  <span class="card-id">C-07</span>
+  <h2>C-07 · 진단</h2>
+  <p>진단은 목록으로 도착하는 알림입니다. 그래서 새 패널을 만들지 않고 aster의 .as-alert를 그대로 쓰되, 안에 코드와 메시지 쌍을 넣습니다. 심각도가 aster 변형을 고르고, 화면에서 색조가 허용되는 마지막 자리가 여기입니다.</p>
+</header>
+<div class="doc-pair">
+  <div>
+    <p class="doc-mode">light</p>
+    <div class="doc-stage as-light">
+
+    <p class="doc-cap">error · warning</p>
+    <div class="doc-col">
+      <section class="as-alert as-alert--danger">
+        <div class="pm-diagnostics">
+          <span class="as-alert__title">Project diagnostics</span>
+          <ul class="pm-diagnostics__list">
+            <li class="pm-diagnostic"><span class="pm-diagnostic__code">root.missing</span><span>The recorded root does not resolve to a directory.</span></li>
+            <li class="pm-diagnostic"><span class="pm-diagnostic__code">change.spec.unreadable</span><span>specs/publish/spec.md is not valid spec-driven markdown.</span></li>
+          </ul>
+        </div>
+      </section>
+      <section class="as-alert as-alert--warn">
+        <div class="pm-diagnostics">
+          <span class="as-alert__title">Planning diagnostics</span>
+          <ul class="pm-diagnostics__list">
+            <li class="pm-diagnostic"><span class="pm-diagnostic__code">change.design.missing</span><span>design.md is absent, so readiness cannot be derived as ready.</span></li>
+          </ul>
+        </div>
+      </section>
+    </div>
+    <p class="doc-cap">refresh · staleness — role=status</p>
+    <div class="doc-col">
+      <div class="as-alert as-alert--warn"><div><span class="as-alert__title">Latest refresh failed</span> — showing the most recent successful snapshot. 503 from /api/projects.</div></div>
+      <div class="as-alert as-alert--warn"><div><span class="as-alert__title">Stale portfolio snapshot</span> — the last successful scan was generated Aug 2, 2026, 9:15 AM.</div></div>
+    </div>
+    </div>
+  </div>
+  <div>
+    <p class="doc-mode">dark</p>
+    <div class="doc-stage as-dark">
+
+    <p class="doc-cap">error · warning</p>
+    <div class="doc-col">
+      <section class="as-alert as-alert--danger">
+        <div class="pm-diagnostics">
+          <span class="as-alert__title">Project diagnostics</span>
+          <ul class="pm-diagnostics__list">
+            <li class="pm-diagnostic"><span class="pm-diagnostic__code">root.missing</span><span>The recorded root does not resolve to a directory.</span></li>
+            <li class="pm-diagnostic"><span class="pm-diagnostic__code">change.spec.unreadable</span><span>specs/publish/spec.md is not valid spec-driven markdown.</span></li>
+          </ul>
+        </div>
+      </section>
+      <section class="as-alert as-alert--warn">
+        <div class="pm-diagnostics">
+          <span class="as-alert__title">Planning diagnostics</span>
+          <ul class="pm-diagnostics__list">
+            <li class="pm-diagnostic"><span class="pm-diagnostic__code">change.design.missing</span><span>design.md is absent, so readiness cannot be derived as ready.</span></li>
+          </ul>
+        </div>
+      </section>
+    </div>
+    <p class="doc-cap">refresh · staleness — role=status</p>
+    <div class="doc-col">
+      <div class="as-alert as-alert--warn"><div><span class="as-alert__title">Latest refresh failed</span> — showing the most recent successful snapshot. 503 from /api/projects.</div></div>
+      <div class="as-alert as-alert--warn"><div><span class="as-alert__title">Stale portfolio snapshot</span> — the last successful scan was generated Aug 2, 2026, 9:15 AM.</div></div>
+    </div>
+    </div>
+  </div>
+</div>
+<ul class="doc-notes"><li>코드가 메시지보다 앞에 옵니다. <code>change.spec.unreadable</code>은 문법이고 메시지는 산문입니다 — 같은 코드가 여러 프로젝트에서 반복될 때 왼쪽 정렬된 mono 열이 그것을 하나로 묶어 보여줍니다.</li><li>현재 구현은 코드를 <code>humanizeState()</code>로 사람 말처럼 바꿔 <code>Change spec unreadable:</code>로 보여줍니다. 원래 코드가 검색 가능한 문자열이므로 그대로 두는 편이 낫습니다.</li><li>진단이 0건이면 컴포넌트 자체가 렌더되지 않습니다. '문제 없음' 배너는 화면 공간을 쓰면서 아무것도 말하지 않습니다.</li></ul>
+</body></html>

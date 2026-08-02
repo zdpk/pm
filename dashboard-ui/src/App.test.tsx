@@ -53,6 +53,7 @@ function jsonResponse(data: DashboardSnapshot): Response {
 
 describe('PM dashboard', () => {
   beforeEach(() => {
+    window.location.hash = '#/processes'
     vi.stubGlobal('fetch', vi.fn())
   })
 
@@ -62,7 +63,7 @@ describe('PM dashboard', () => {
     vi.unstubAllGlobals()
   })
 
-  it('shows shadcn skeletons during the initial request', () => {
+  it('shows aster skeletons during the initial request', () => {
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}))
 
     render(<App />)
@@ -71,7 +72,7 @@ describe('PM dashboard', () => {
       'aria-busy',
       'true',
     )
-    expect(document.querySelectorAll('[data-slot="skeleton"]')).not.toHaveLength(0)
+    expect(document.querySelectorAll('.as-skeleton')).not.toHaveLength(0)
   })
 
   it('prefers Tailnet for the full frontend card link', async () => {
@@ -248,7 +249,7 @@ describe('PM dashboard', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
   })
 
-  it('uses the Empty component for empty and error responses', async () => {
+  it('uses the aster empty state for empty and error responses', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(snapshot([])))
 
     const { unmount } = render(<App />)

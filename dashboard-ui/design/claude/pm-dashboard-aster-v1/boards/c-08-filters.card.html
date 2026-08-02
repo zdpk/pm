@@ -1,0 +1,99 @@
+<!-- @dsCard group="Forms" viewport="1280x900" name="C-08 · 필터 바" subtitle="select 4 · search · 결과 수" -->
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>C-08 · 필터 바 — PM dashboard on aster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body class="card">
+<header class="card-head">
+  <span class="card-id">C-08</span>
+  <h2>C-08 · 필터 바</h2>
+  <p>네이티브 &lt;select&gt;는 테마를 입힐 수 없고, 패싯 건수도 다중 선택도 표시하지 못합니다. aster가 통째로 대체하는 유일한 컨트롤이고, 이 화면이 정확히 그것을 필요로 합니다 — 한 줄에 다섯 개 컨트롤이 늘어서는데 OS 위젯만 각지고 색을 갖게 됩니다. 제약이 걸린 필터는 잉크로 반전되어 멀리서도 보입니다.</p>
+</header>
+<div class="doc-stack">
+  <div>
+    <p class="doc-mode">light</p>
+    <div class="doc-stage as-light">
+
+    <p class="doc-cap">default</p>
+    <div class="pm-filters" style="border-bottom:0;padding-bottom:0">
+      <div class="pm-filters__row">
+        <button class="as-select"><span class="as-select__label">Workspace</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Status</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Stage</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Attention</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <label class="as-search" style="max-width:240px"><svg class="pm-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Search projects"></label>
+      </div>
+      <div class="pm-filters__result">
+        <p>Showing <strong>7</strong> of <strong>7</strong> projects</p>
+      </div>
+    </div>
+    <p class="doc-cap">constrained — 잉크로 반전</p>
+    <div class="pm-filters" style="border-bottom:0;padding-bottom:0">
+      <div class="pm-filters__row">
+        <button class="as-select is-active"><span class="as-select__label">Workspace</span><span class="as-select__value">personal</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Status</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select is-active"><span class="as-select__label">Stage</span><span class="as-select__value">Sunset</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Attention</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <label class="as-search" style="max-width:240px"><svg class="pm-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" value="deploy"></label>
+      </div>
+      <div class="pm-filters__result">
+        <p>Showing <strong>0</strong> of <strong>7</strong> projects</p>
+        <button class="as-btn as-btn--ghost as-btn--sm">Clear filters</button>
+      </div>
+    </div>
+    <p class="doc-cap">empty result</p>
+    <div class="as-empty" style="max-width:420px">
+      <svg class="pm-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <p class="as-empty__title">No projects match these filters.</p>
+      <p class="as-empty__hint">Workspace <code>personal</code>, stage <code>Sunset</code> and the search “deploy” are applied together.</p>
+      <button class="as-btn as-btn--secondary as-btn--sm">Clear filters</button>
+    </div>
+    </div>
+  </div>
+  <div>
+    <p class="doc-mode">dark</p>
+    <div class="doc-stage as-dark">
+
+    <p class="doc-cap">default</p>
+    <div class="pm-filters" style="border-bottom:0;padding-bottom:0">
+      <div class="pm-filters__row">
+        <button class="as-select"><span class="as-select__label">Workspace</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Status</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Stage</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Attention</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <label class="as-search" style="max-width:240px"><svg class="pm-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Search projects"></label>
+      </div>
+      <div class="pm-filters__result">
+        <p>Showing <strong>7</strong> of <strong>7</strong> projects</p>
+      </div>
+    </div>
+    <p class="doc-cap">constrained — 잉크로 반전</p>
+    <div class="pm-filters" style="border-bottom:0;padding-bottom:0">
+      <div class="pm-filters__row">
+        <button class="as-select is-active"><span class="as-select__label">Workspace</span><span class="as-select__value">personal</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Status</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select is-active"><span class="as-select__label">Stage</span><span class="as-select__value">Sunset</span><span class="as-select__caret">▾</span></button>
+        <button class="as-select"><span class="as-select__label">Attention</span><span class="as-select__value">All</span><span class="as-select__caret">▾</span></button>
+        <label class="as-search" style="max-width:240px"><svg class="pm-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" value="deploy"></label>
+      </div>
+      <div class="pm-filters__result">
+        <p>Showing <strong>0</strong> of <strong>7</strong> projects</p>
+        <button class="as-btn as-btn--ghost as-btn--sm">Clear filters</button>
+      </div>
+    </div>
+    <p class="doc-cap">empty result</p>
+    <div class="as-empty" style="max-width:420px">
+      <svg class="pm-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <p class="as-empty__title">No projects match these filters.</p>
+      <p class="as-empty__hint">Workspace <code>personal</code>, stage <code>Sunset</code> and the search “deploy” are applied together.</p>
+      <button class="as-btn as-btn--secondary as-btn--sm">Clear filters</button>
+    </div>
+    </div>
+  </div>
+</div>
+<ul class="doc-notes"><li>빈 결과 문구는 <strong>무엇이 걸려 있는지</strong>를 말합니다. 'No results'만 적으면 사용자가 필터 네 개를 하나씩 되돌려 보며 원인을 찾아야 합니다.</li><li>결과 수는 <code>aria-live="polite"</code>입니다. 검색은 타이핑마다 갱신되므로 assertive면 스크린리더가 글자마다 끼어듭니다.</li><li><code>Clear filters</code>는 제약이 걸렸을 때만 나타납니다. 항상 있으면 아무것도 하지 않는 버튼이 화면에 상주합니다.</li></ul>
+</body></html>
