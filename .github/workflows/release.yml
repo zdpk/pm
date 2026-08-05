@@ -25,7 +25,12 @@ jobs:
         with:
           node-version: 22.23.1
           cache: pnpm
-          cache-dependency-path: dashboard-ui/pnpm-lock.yaml
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            dashboard-ui/pnpm-lock.yaml
+
+      - name: Verify documentation and OpenSpec
+        run: make governance-verify
 
       - name: Install dashboard dependencies
         run: pnpm --dir dashboard-ui install --frozen-lockfile

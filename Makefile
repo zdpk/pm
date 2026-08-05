@@ -1,5 +1,7 @@
 .PHONY: dev release install install-dev install-skills-plugin clean test check fmt \
-	dashboard-install dashboard-build dashboard-test dashboard-lint dashboard-verify
+	docs-verify governance-verify markdown-links-check markdown-links-test \
+	openspec-install openspec-verify dashboard-install \
+	dashboard-build dashboard-test dashboard-lint dashboard-verify
 
 # Development build (debug)
 dev: dashboard-build
@@ -40,11 +42,34 @@ dashboard-lint: dashboard-install
 	pnpm --dir dashboard-ui lint
 
 # Verify committed dashboard assets match the source
-dashboard-verify: dashboard-test dashboard-lint dashboard-build
-	git diff --exit-code -- dashboard-ui/dist
+dashboard-verify: governance-verify dashboard-test dashboard-lint
+	./scripts/verify-dashboard-dist.sh
+
+# Verify repository-owned Markdown links without network access
+markdown-links-check:
+	python3 scripts/check_markdown_links.py
+
+# Test the repository-local Markdown link checker
+markdown-links-test:
+	python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+
+# Run documentation checks used by local and CI verification
+docs-verify: markdown-links-test markdown-links-check
+
+# Install the pinned repository-governance CLI without global state
+openspec-install:
+	CI=1 pnpm install --frozen-lockfile
+
+# Validate every current spec and active OpenSpec change with the pinned CLI
+openspec-verify: openspec-install
+	test "$$(pnpm --silent exec openspec --version)" = "1.6.0"
+	CI=1 OPENSPEC_TELEMETRY=0 DO_NOT_TRACK=1 OPENSPEC_CONCURRENCY=1 pnpm --silent run openspec:check
+
+# Run repository documentation and OpenSpec governance checks
+governance-verify: docs-verify openspec-verify
 
 # Run all tests
-test: dashboard-test
+test: governance-verify dashboard-test
 	cargo test
 
 # Check without building

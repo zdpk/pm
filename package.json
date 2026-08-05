@@ -1,0 +1,14 @@
+{
+  "name": "@pm/repository-tooling",
+  "private": true,
+  "packageManager": "pnpm@11.16.0",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "openspec:check": "openspec validate --all --strict --json --no-interactive"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "1.6.0"
+  }
+}
