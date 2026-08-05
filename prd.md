@@ -1,3 +1,11 @@
+> **Historical document.** This is the original PRD for the predecessor
+> `proj` configuration tool. It is retained as design history, not as PM's
+> current product authority. See
+> [`docs/product/PRD.md`](docs/product/PRD.md) for current product direction,
+> [`README.md`](README.md) for delivered behavior, and
+> [`docs/project-planning.md`](docs/project-planning.md) for the planned project
+> governance and portfolio dashboard.
+
 # proj — PRD (Product Requirements Document)
 
 ## 개요

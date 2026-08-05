@@ -1,3 +1,9 @@
+> **Historical implementation prompt.** The plugin system and bundled skills
+> command described here have since been implemented, and parts of this prompt
+> refer to obsolete PM state files and command design. Use
+> [`README.md`](README.md#bundled-skills-plugin) and the current source under
+> `src/plugin.rs` and `plugins/commands/skills/` as the delivered reference.
+
 # PM Plugin System 구현 프롬프트
 
 ## 배경
@@ -5,8 +11,9 @@
 PM은 Git 프로젝트 디렉토리를 관리하는 Rust CLI 도구다 (`~/.config/pm/`).
 현재 프로젝트 등록, workspace, 이동, 태그 등 핵심 기능은 구현되어 있다.
 
-SPEC.md에 플러그인 시스템이 설계되어 있지만 아직 미구현이다.
-이번 작업은 **플러그인 시스템을 구현**하고, 첫 번째 플러그인으로 **skill manager(sc)**를 연동하는 것이다.
+이 문서는 당시 `SPEC.md`에만 있던 플러그인 설계를 구현하기 위해 작성된
+프롬프트다. 아래 내용은 당시 요구사항을 보존하며, 현재 상태를 설명하지
+않는다.
 
 ---
 
@@ -453,4 +460,3 @@ pm skills scan
 pm skills verify
 pm skills diff
 ```
-

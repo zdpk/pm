@@ -23,6 +23,21 @@ same workspace layout with `pm sync`.
 - **Git-aware checks** - Detect missing repos, remote mismatches, and path conflicts
 - **Repo spec version tracking** - Record which template/spec version applies to each project
 - **Local port management** - Avoid frontend/backend/db/redis port conflicts across projects
+- **Project planning portfolio** - Inspect product descriptors, PRDs, technical
+  profiles, and OpenSpec delivery state across every managed project
+
+## Documentation
+
+- [Product requirements](docs/product/PRD.md) — current product direction,
+  goals, non-goals, and success criteria
+- [Project planning and portfolio dashboard](docs/project-planning.md) —
+  governance model plus the implemented Projects API, dashboard, planning CLI,
+  configuration, operations, security, and remaining rollout work
+- [Project configuration](docs/project.md) — current `.project.yaml`, bundled
+  stack configuration, and config-repository behavior
+- [Current capability specifications](openspec/specs/) — normative behavior
+  already delivered
+- [Active OpenSpec changes](openspec/changes/) — proposed and in-progress work
 
 ## Installation
 
@@ -152,6 +167,7 @@ pm() {
 | `pm workspace` | `ws` | Workspace management |
 | `pm sync [workspace]` | | Reconcile manifest vs. filesystem, or refresh cached origins with `--remotes` |
 | `pm repo` | | Track project repo spec/template versions |
+| `pm planning` | | Initialize, inspect, and check repository-owned product planning metadata |
 | `pm ports` | | Manage local project port allocations |
 | `pm run` | | Run commands with port environment overrides |
 | `pm check` | | Diagnose drift between manifest and filesystem (read-only) |
@@ -191,6 +207,31 @@ pm repo status              # Current-directory project
 ```
 
 This feature tracks spec/template versions only. It does not render template files, run interactive scaffolding, or manage Git initial commits.
+
+## Project Planning Portfolio
+
+Planning metadata stays in each repository. `pm planning init` adds a strict
+`.pm/product.yaml` descriptor and can point at an existing PRD and OpenSpec
+tree without moving either. Status and check are read-only:
+
+```bash
+pm planning init @personal/example --prd docs/PRD.md --dry-run
+pm planning status --all
+pm planning check --all
+pm planning check --all --strict
+```
+
+The embedded dashboard's Projects view uses the same normalized model. Missing
+adoption remains neutral, while invalid or unsafe configuration is reported
+with scoped diagnostics. See the
+[project-planning operations guide](docs/project-planning.md) for descriptor
+fields, API behavior, security limits, logging, and migration.
+
+Repository governance uses a locked OpenSpec 1.6.0 toolchain:
+
+```bash
+make governance-verify
+```
 
 ## Local Port Management
 
@@ -340,7 +381,9 @@ services:
     port_kind: backend       # framework default if omitted
 ```
 
-`pm proj init -l ts -f nextjs` writes a default `services: { front: { framework: nextjs } }` block. Use `--no-services` to skip.
+`pm project init -l ts -f nextjs` writes a default
+`services: { front: { framework: nextjs } }` block. Use `--no-services` to
+skip.
 
 ### Commands
 
@@ -447,6 +490,7 @@ treated as dashboard requests.
 Rebuild or verify the embedded dashboard bundle with:
 
 ```bash
+make governance-verify
 make dashboard-build
 make dashboard-test
 make dashboard-verify
@@ -480,7 +524,8 @@ For Next.js services, pm enforces:
 - **pnpm** as the package manager (`engine-strict=true`, `auto-install-peers=true` via bundled `.npmrc`)
 - **Turbopack** for dev builds (`pnpm next dev --turbopack` is the default `dev_cmd`)
 
-`pm proj init -l ts -f nextjs` warns if `package-lock.json` / `yarn.lock` / `bun.lockb` is present.
+`pm project init -l ts -f nextjs` warns if `package-lock.json` / `yarn.lock` /
+`bun.lockb` is present.
 
 ### `pm run` grammar disambiguation
 

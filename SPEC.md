@@ -1,6 +1,12 @@
 # PM (Project Manager) CLI Specification
 
-> Note: the current implementation now uses `config.json` + `manifest.json`, workspace roots, `pm sync`, and lazy restore on `pm sw`. Treat `README.md` as the up-to-date user-facing reference until this spec is fully refreshed.
+> **Historical specification.** The current implementation now uses
+> `config.json` + `manifest.json`, strict workspace paths, `pm sync`, and lazy
+> restore on `pm sw`; later sections retain earlier design decisions for
+> history. Use [`README.md`](README.md) for delivered behavior,
+> [`docs/product/PRD.md`](docs/product/PRD.md) for current product direction,
+> and [`docs/project-planning.md`](docs/project-planning.md) for the planned
+> governance and portfolio dashboard.
 
 Git 프로젝트 디렉토리들을 등록하고 관리하는 Rust CLI 도구
 

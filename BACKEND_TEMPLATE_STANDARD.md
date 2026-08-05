@@ -1,5 +1,15 @@
 # Rust Axum SQLx Backend Template Standard
 
+> **Compatibility notice.** PM still registers this document as the source for
+> the `rust-axum-sqlx-backend` repo-spec, but its per-project PostgreSQL/Redis
+> port and `_local` database-name passages predate PM's current shared
+> infrastructure and runtime environment injection. Treat those passages as
+> pending reconciliation. See [`README.md`](README.md#local-port-management)
+> for delivered runtime behavior and
+> [`docs/project-planning.md`](docs/project-planning.md#current-known-drift)
+> for the tracked alignment work. A recorded repo-spec version is not a current
+> compliance result.
+
 이 문서는 Rust + Axum + SQLx + PostgreSQL 백엔드 템플릿의 표준을 정리한다.
 
 목표는 새 웹서비스를 만들 때 아키텍처, 환경 분리, 로컬 인프라, Docker, 테스트 구조를 일관되게 시작하는 것이다.

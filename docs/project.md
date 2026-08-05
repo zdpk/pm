@@ -2,6 +2,14 @@
 
 Centrally manage and sync config files (linters, formatters, Dockerfile, CI/CD, etc.) across projects.
 
+This guide describes PM's **current technical configuration workflow**.
+Product identity, PRD pointers, OpenSpec adoption, and the portfolio
+dashboard use separate files and are documented in
+[Project Planning, Governance, and Portfolio Dashboard](project-planning.md).
+Do not add product-planning fields informally to `.project.yaml`: PM reads and
+writes that file through strict Rust types, so unknown fields are not preserved
+by a typed reserialization.
+
 ## Commands
 
 | Command | Alias | Description |
@@ -10,9 +18,10 @@ Centrally manage and sync config files (linters, formatters, Dockerfile, CI/CD, 
 | `pm project sync` | `pm p sync` | Sync config files to latest version |
 | `pm project check` | `pm p check` | Check if config files are outdated |
 | `pm project diff` | `pm p diff` | Show diff between local and upstream |
-| `pm project update` | `pm p update` | Pull latest config repo |
+| `pm project update` | `pm p update` | Pull the configured remote config repo; report bundled mode otherwise |
 | `pm project add` | `pm p add` | Register project without copying files |
 | `pm project list` | `pm p list`, `pm p ls` | List managed projects |
+| `pm project gitignore` | `pm p gitignore` | Regenerate or preview the synthesized `.gitignore` |
 
 ---
 
@@ -22,8 +31,8 @@ Centrally manage and sync config files (linters, formatters, Dockerfile, CI/CD, 
 
 | Framework | ID | Config Files |
 |-----------|----|-------------|
-| Axum | `axum` | clippy.toml, rustfmt.toml, Cargo.toml (template), Dockerfile |
-| Clap (CLI) | `clap` | clippy.toml, rustfmt.toml, Cargo.toml (template), cargo-dist settings |
+| Axum | `axum` | clippy.toml, rustfmt.toml, `.vscode/*`, Dockerfile, .dockerignore |
+| Clap (CLI) | `clap` | clippy.toml, rustfmt.toml, `.vscode/*`, `.github/workflows/release.yml` |
 
 **Auto-detect markers:** `Cargo.toml`
 **Framework detection:** scans `Cargo.toml` dependencies for `axum` or `clap`
@@ -32,8 +41,8 @@ Centrally manage and sync config files (linters, formatters, Dockerfile, CI/CD, 
 
 | Framework | ID | Config Files |
 |-----------|----|-------------|
-| Next.js | `nextjs` | eslint.config.js, tsconfig.json, .prettierrc, next.config.js, Dockerfile |
-| NestJS | `nestjs` | eslint.config.js, tsconfig.json, .prettierrc, nest-cli.json, Dockerfile |
+| Next.js | `nextjs` | .prettierrc, tsconfig.json, `.vscode/*`, next.config.ts, .npmrc, Dockerfile, .dockerignore |
+| NestJS | `nestjs` | .prettierrc, tsconfig.json, `.vscode/*`, nest-cli.json, Dockerfile, .dockerignore |
 
 **Auto-detect markers:** `package.json`
 **Framework detection:** `next.config.*` → Next.js, `nest-cli.json` → NestJS
@@ -42,7 +51,7 @@ Centrally manage and sync config files (linters, formatters, Dockerfile, CI/CD, 
 
 | Framework | ID | Config Files |
 |-----------|----|-------------|
-| FastAPI | `fastapi` | pyproject.toml, ruff.toml, Dockerfile |
+| FastAPI | `fastapi` | pyproject.toml, ruff.toml, `.vscode/*`, Dockerfile, .dockerignore |
 
 **Auto-detect markers:** `pyproject.toml`, `requirements.txt`
 **Framework detection:** scans `pyproject.toml` dependencies for `fastapi`
@@ -51,7 +60,7 @@ Centrally manage and sync config files (linters, formatters, Dockerfile, CI/CD, 
 
 | Framework | ID | Config Files |
 |-----------|----|-------------|
-| Flutter | `flutter` | analysis_options.yaml, pubspec.yaml (template) |
+| Flutter | `flutter` | analysis_options.yaml and `.vscode/*`; no Flutter-specific additions are bundled |
 
 **Auto-detect markers:** `pubspec.yaml`
 **Framework detection:** scans `pubspec.yaml` for `flutter`
@@ -60,23 +69,35 @@ Centrally manage and sync config files (linters, formatters, Dockerfile, CI/CD, 
 
 | Framework | ID | Config Files |
 |-----------|----|-------------|
-| (general) | — | .clang-format, .clang-tidy, Makefile/CMakeLists.txt (template) |
+| (general) | — | No C-specific config manifest is currently bundled |
 
 **Auto-detect markers:** `Makefile`, `CMakeLists.txt`, `*.c`
 **Framework detection:** none
+
+Every stack also receives the shared `.editorconfig` and a synthesized
+`.gitignore`. This table follows the checked-in `configs/**/manifest.yaml`
+files; it does not promise files that appear only in older design documents.
 
 ---
 
 ## Shared Config Files
 
-Language-agnostic files included via `--ci`, `--docker`, `--hooks`, or `--all`:
+Language-agnostic files are loaded from `configs/shared/`. Root entries in
+`configs/shared/manifest.yaml` are always applied. The `--ci`, `--docker`,
+`--hooks`, and `--all` flags record `includes` and additionally load a matching
+`configs/shared/<include>/` directory when it exists. PM recursively treats
+every file in that directory as `managed` and skips any `manifest.yaml`; include
+directories do not need their own manifest.
 
-| Category | Flag | Files |
-|----------|------|-------|
-| Common | (always) | .editorconfig, .gitignore |
-| CI/CD | `--ci` | .github/workflows/ |
-| Docker | `--docker` | .dockerignore, Dockerfile |
-| Hooks | `--hooks` | .pre-commit-config.yaml |
+The bundled tree currently contains only `.editorconfig` in the shared
+manifest. It does not yet ship shared `ci/`, `docker/`, or `hooks/`
+subdirectories, so those flags add shared files only when a custom config
+repository provides them. Framework manifests can still provide files such as
+Dockerfiles and `.dockerignore` independently of `includes`.
+
+`.gitignore` is a separate synthesized output: PM composes embedded
+`github/gitignore` templates with framework extras instead of copying it from
+`configs/shared/`.
 
 ---
 
@@ -87,8 +108,8 @@ Each config file has a sync strategy declared in the config repo's `manifest.yam
 | Strategy | On `init` | On `sync` | Use case |
 |----------|-----------|-----------|----------|
 | **managed** | Copy from config repo | Overwrite completely | Files that must stay identical across projects (rustfmt.toml, .editorconfig) |
-| **merged** | Copy from config repo | Append missing lines only | Files with project-specific additions (.gitignore, Dockerfile) |
-| **template** | Copy from config repo | Skip (never touched) | Files that diverge per project (Cargo.toml, package.json) |
+| **merged** | Copy from config repo | Append missing non-empty lines only | Files with project-specific additions (`.vscode/settings.json`, `.vscode/extensions.json`) |
+| **template** | Copy only when missing | Skip (never touched) | Files expected to diverge (Dockerfile, tsconfig.json, pyproject.toml) |
 
 ---
 
@@ -101,25 +122,54 @@ language: rust
 framework: axum
 config_version: a3f2b1c
 includes:
-- ci
-- docker
+  - ci
+  - docker
+
+services:
+  back:
+    language: rust
+    framework: axum
+    dir: .
+    dev_cmd: cargo run
+    port_kind: backend
+    primary: true
 ```
 
 | Field | Description |
 |-------|-------------|
 | `language` | Language ID (rust, ts, python, dart, c) |
 | `framework` | Framework ID (axum, clap, nextjs, etc.) or omitted |
-| `config_version` | Config repo commit hash at last sync |
+| `config_version` | Seven-character Git HEAD when the source is inside a Git repository; `bundled` for a standalone bundled tree |
 | `includes` | Selected extras: ci, docker, hooks |
+| `services` | Optional map of service IDs to typed service definitions used by orchestrator-mode `pm run` |
+
+Each service supports:
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `dir` | no | Working directory relative to the project root; defaults to `.` |
+| `dev_cmd` | no | Command to spawn; inferred from a known framework when omitted |
+| `port_kind` | no | `frontend`, `backend`, or `infra`; inferred from a known framework when omitted |
+| `framework` | no | Service-level framework override; otherwise uses the project framework |
+| `language` | no | Service-level language override used by the planning portfolio; otherwise uses the project language |
+| `primary` | no | Typed presentation hint for the primary service; omitted when no preference is recorded |
+| `path` | no | Reserved for a later path-routing phase; currently parsed but ignored |
+
+All service fields are optional, but resolving a service fails when PM cannot
+derive both `dev_cmd` and `port_kind`. `language` and `primary` are now typed and
+round-trip safely through PM's `.project.yaml` serializer. The public planning
+projection still excludes `dev_cmd`, reserved `path`, environment values, and
+absolute paths.
 
 ---
 
-## Config Repo Structure
+## Bundled and Remote Config Structure
 
-The config repo is a separate Git repository that stores canonical config files:
+PM ships a canonical `configs/` tree in this repository. A custom remote
+configuration repository can use the same structure:
 
 ```
-proj-config/
+configs/
 ├── manifest.yaml               # Supported languages & frameworks
 ├── rust/
 │   ├── common/
@@ -129,27 +179,28 @@ proj-config/
 │   └── axum/
 │       ├── manifest.yaml
 │       └── Dockerfile
-├── typescript/
+├── ts/
 │   ├── common/
 │   │   ├── manifest.yaml
-│   │   ├── eslint.config.js
+│   │   ├── .prettierrc
 │   │   └── tsconfig.json
 │   └── nextjs/
-│       └── manifest.yaml
+│       ├── manifest.yaml
+│       ├── next.config.ts
+│       └── Dockerfile
 ├── python/
 │   └── ...
 ├── dart/
 │   └── ...
-├── c/
-│   └── ...
 └── shared/
     ├── manifest.yaml
-    ├── .editorconfig
-    ├── .gitignore
-    ├── ci/
-    ├── docker/
-    └── hooks/
+    └── .editorconfig
 ```
+
+The abbreviated tree above shows the current layout, not every file. The root
+manifest recognizes language ID `c`, but the checked-in bundle does not yet
+contain a `configs/c/` directory, so C currently receives only shared and
+synthesized files.
 
 ### Root `manifest.yaml`
 
@@ -182,21 +233,33 @@ languages:
 
 ### Per-directory `manifest.yaml`
 
+For example, `configs/rust/common/manifest.yaml` currently declares:
+
 ```yaml
 files:
   - path: rustfmt.toml
     strategy: managed
-  - path: .gitignore
+  - path: clippy.toml
+    strategy: managed
+  - path: .vscode/settings.json
     strategy: merged
-  - path: Cargo.toml
-    strategy: template
+  - path: .vscode/extensions.json
+    strategy: merged
 ```
+
+Framework manifests separately declare their template outputs, such as an Axum
+Dockerfile.
 
 ---
 
 ## Setup
 
-Add config repo URL to PM's `config.json` (`~/.config/pm/config.json`):
+By default, PM searches for a bundled `configs/manifest.yaml` near the running
+executable and then at `./configs` relative to the current directory. No
+`config_repo` setting is required when that bundled tree is available.
+
+To override it, add a remote config repository to the active PM `config.json`
+(normally `~/.config/pm/config.json`):
 
 ```json
 {
@@ -212,6 +275,12 @@ Then fetch the config repo:
 ```bash
 pm project update
 ```
+
+When no remote is configured, `pm project update` reports that bundled configs
+are in use and performs no network operation. A standalone released binary
+still needs a discoverable `configs/` tree unless a remote is configured; the
+release packaging contract is an explicitly tracked prerequisite in
+[the planning guide](project-planning.md#current-known-drift).
 
 ---
 
@@ -293,6 +362,7 @@ Options:
       --hooks               Include pre-commit hooks
       --all                 Include everything (ci + docker + hooks)
   -y, --no-interactive      Skip all prompts
+      --no-services         Do not create the framework's default services entry
 ```
 
 ### `pm project sync`
@@ -341,3 +411,16 @@ Options:
 ```
 pm project list
 ```
+
+### `pm project gitignore`
+
+```text
+pm project gitignore [OPTIONS]
+
+Options:
+      --diff                    Preview a unified diff without writing
+      --categories <CATEGORIES> Override auto-detected comma-separated categories
+```
+
+Without flags, the command derives categories from `.project.yaml` and updates
+only the fenced PM-managed block. User content outside that block is preserved.

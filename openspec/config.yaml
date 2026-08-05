@@ -1,0 +1,39 @@
+schema: spec-driven
+
+context: |
+  Product: PM, a Rust CLI that manages portable Git project workspaces, local
+  development services, shared infrastructure, and an embedded read-only
+  dashboard.
+
+  Current user-facing behavior is documented in README.md. Durable product
+  intent is in docs/product/PRD.md. Project configuration behavior is in
+  docs/project.md. Project governance and portfolio-dashboard architecture is in
+  docs/project-planning.md.
+
+  manifest.json is the authority for managed-project membership. The filesystem
+  is observed local state. .project.yaml owns technical profile and service
+  execution. .pm/product.yaml owns product identity and document pointers.
+  OpenSpec owns capability requirements and change-level planning.
+
+  Preserve PM's safety model: read-only diagnostics must not write state;
+  mutations require explicit scope and existing preview or confirmation
+  conventions; linked-project targets and sensitive values must not be exposed
+  or modified indirectly.
+
+rules:
+  proposal:
+    - State the user-visible problem, scope, non-goals, and affected capability IDs.
+    - Identify every source-of-truth or compatibility boundary the change touches.
+    - Distinguish current behavior from proposed behavior.
+  specs:
+    - Every requirement must be testable and include at least one scenario.
+    - Use SHALL or MUST for normative behavior.
+    - Cover read-only safety, partial failure, and backward compatibility when applicable.
+  design:
+    - Document data ownership, trust boundaries, migration, failure isolation, and rejected alternatives.
+    - Separate persisted authority from derived read models and caches.
+    - Include operational and verification consequences, not only code structure.
+  tasks:
+    - Keep tasks implementation-sized and reference the relevant design decision.
+    - Include contract tests, security cases, documentation, migration, and final verification.
+    - Check a task only after the described repository change and its proportional verification are complete.

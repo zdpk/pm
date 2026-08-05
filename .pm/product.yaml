@@ -1,0 +1,11 @@
+schema_version: 1
+name: PM
+kind: tool
+summary: Portable project registry, local development orchestrator, and project planning portfolio.
+status: active
+stage: build
+prd: docs/product/PRD.md
+
+planning:
+  provider: openspec
+  root: openspec
