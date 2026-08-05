@@ -65,9 +65,7 @@ pub async fn serve(port: u16, shutdown: Arc<Notify>) -> Result<()> {
         tokio::spawn(async move {
             let svc = service_fn(move |req: Request<Incoming>| {
                 let shutdown = shutdown.clone();
-                async move {
-                    Ok::<_, Infallible>(dispatch(req, started_at, shutdown).await)
-                }
+                async move { Ok::<_, Infallible>(dispatch(req, started_at, shutdown).await) }
             });
             if let Err(e) = http1::Builder::new().serve_connection(io, svc).await {
                 let _ = e;
@@ -83,7 +81,10 @@ async fn dispatch(
     shutdown: Arc<Notify>,
 ) -> Response<Full<Bytes>> {
     match (req.method(), req.uri().path()) {
-        (&Method::GET, "/health") => json(StatusCode::OK, &serde_json::json!({ "pid": std::process::id() })),
+        (&Method::GET, "/health") => json(
+            StatusCode::OK,
+            &serde_json::json!({ "pid": std::process::id() }),
+        ),
         (&Method::GET, "/status") => match build_status(started_at) {
             Ok(s) => json(StatusCode::OK, &s),
             Err(e) => text(StatusCode::INTERNAL_SERVER_ERROR, &format!("{e}")),
@@ -244,17 +245,10 @@ pub fn cmd_status() -> Result<()> {
         }
         Some(pid) => match fetch_status() {
             Ok(s) => {
-                println!(
-                    "{} daemon running (pid {})",
-                    "✓".green(),
-                    pid
-                );
+                println!("{} daemon running (pid {})", "✓".green(), pid);
                 println!("  uptime:       {}s", s.uptime_sec);
                 println!("  proxy:        http://127.0.0.1:{}", s.proxy_port);
-                println!(
-                    "  dashboard:    {}",
-                    super::dashboard_url(s.proxy_port)
-                );
+                println!("  dashboard:    {}", super::dashboard_url(s.proxy_port));
                 println!("  control:      http://127.0.0.1:{}", s.control_port);
                 println!("  routes:       {}", s.routes_count);
                 Ok(())

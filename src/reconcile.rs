@@ -228,14 +228,14 @@ pub fn classify<'a>(
                         path: entry.path.clone(),
                         kind: ConflictKind::NonGitAtExpectedPath,
                     });
-                } else if let Some(expected) = project.remote.as_deref() {
-                    if !remote_matches(&entry.path, expected) {
-                        report.conflicts.push(ConflictEntry {
-                            project,
-                            path: entry.path.clone(),
-                            kind: ConflictKind::RemoteMismatch,
-                        });
-                    }
+                } else if let Some(expected) = project.remote.as_deref()
+                    && !remote_matches(&entry.path, expected)
+                {
+                    report.conflicts.push(ConflictEntry {
+                        project,
+                        path: entry.path.clone(),
+                        kind: ConflictKind::RemoteMismatch,
+                    });
                 }
             }
         }
@@ -360,14 +360,12 @@ pub fn adopt_one(manifest: &Manifest, entry: &DiskEntry) -> Result<Project, Adop
             dir: entry.dir.clone(),
         });
     }
-    if let Err(e) = validate_project_dir(&entry.dir) {
+    if let Err(PmError::InvalidProjectDir { rule, .. }) = validate_project_dir(&entry.dir) {
         // PmError::InvalidProjectDir carries the rule string; surface it.
-        if let PmError::InvalidProjectDir { rule, .. } = e {
-            return Err(AdoptSkip::InvalidDir {
-                dir: entry.dir.clone(),
-                rule,
-            });
-        }
+        return Err(AdoptSkip::InvalidDir {
+            dir: entry.dir.clone(),
+            rule,
+        });
     }
 
     // Workspace must be declared in the manifest. Adopt doesn't auto-create.

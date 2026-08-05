@@ -12,10 +12,7 @@ pub fn run(limit: usize) -> Result<()> {
         return Ok(());
     }
 
-    println!(
-        "  {:<20} {:<12} {:<16} {}",
-        "WHEN", "ACTION", "PROJECT", "PATH"
-    );
+    println!("  {:<20} {:<12} {:<16} PATH", "WHEN", "ACTION", "PROJECT");
     for entry in entries {
         println!(
             "  {:<20} {:<12} {:<16} {}",

@@ -40,10 +40,10 @@ pub fn load() -> Result<ServicesData> {
     if !path.exists() {
         return Ok(ServicesData::default());
     }
-    let content = fs::read_to_string(&path)
-        .with_context(|| format!("reading {}", path.display()))?;
-    let data: ServicesData = serde_json::from_str(&content)
-        .with_context(|| format!("parsing {}", path.display()))?;
+    let content =
+        fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    let data: ServicesData =
+        serde_json::from_str(&content).with_context(|| format!("parsing {}", path.display()))?;
     Ok(data)
 }
 
@@ -64,14 +64,12 @@ pub fn project_key(workspace: &str, project: &str) -> String {
 }
 
 /// Insert or replace the state of a single service. Called after spawn.
-pub fn upsert(
-    workspace: &str,
-    project: &str,
-    service: &str,
-    state: ServiceState,
-) -> Result<()> {
+pub fn upsert(workspace: &str, project: &str, service: &str, state: ServiceState) -> Result<()> {
     let mut data = load()?;
-    let entry = data.projects.entry(project_key(workspace, project)).or_default();
+    let entry = data
+        .projects
+        .entry(project_key(workspace, project))
+        .or_default();
     entry.insert(service.to_string(), state);
     save(&data)
 }

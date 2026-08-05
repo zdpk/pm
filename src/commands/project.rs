@@ -474,13 +474,12 @@ fn sync_all(repo_path: &Path, dry_run: bool) -> Result<()> {
         }
         match sync_project(repo_path, &project_path, Some(name), dry_run) {
             Ok(()) => {
-                if !dry_run {
-                    if let Ok(p) = find_project_mut(&mut manifest, name) {
-                        if let Some(ref mut proj_meta) = p.proj {
-                            proj_meta.config_version = head.clone();
-                            manifest_changed = true;
-                        }
-                    }
+                if !dry_run
+                    && let Ok(p) = find_project_mut(&mut manifest, name)
+                    && let Some(ref mut proj_meta) = p.proj
+                {
+                    proj_meta.config_version = head.clone();
+                    manifest_changed = true;
                 }
             }
             Err(e) => {
@@ -890,7 +889,7 @@ pub fn apply_gitignore(
     framework: Option<&str>,
     categories_override: Option<&[crate::templates::Category]>,
 ) -> Result<GitignoreApplyResult> {
-    use crate::templates::{default_categories, legacy, marker, synthesize, Category};
+    use crate::templates::{Category, default_categories, legacy, marker, synthesize};
 
     let resolved: Vec<Category> = match categories_override {
         Some(list) => list.to_vec(),
@@ -950,7 +949,7 @@ pub fn synthesize_gitignore_preview(
     framework: Option<&str>,
     categories_override: Option<&[crate::templates::Category]>,
 ) -> Result<String> {
-    use crate::templates::{default_categories, legacy, marker, synthesize, Category};
+    use crate::templates::{Category, default_categories, legacy, marker, synthesize};
 
     let resolved: Vec<Category> = match categories_override {
         Some(list) => list.to_vec(),

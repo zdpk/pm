@@ -7,9 +7,9 @@
 use crate::commands::run::resolve_project;
 use crate::routes;
 use crate::services as svc_state;
+use anyhow::Result;
 #[cfg(not(unix))]
 use anyhow::anyhow;
-use anyhow::Result;
 use colored::Colorize;
 use std::time::Duration;
 
@@ -69,7 +69,7 @@ pub fn run(service: Option<String>, project: Option<String>) -> Result<()> {
 
 #[cfg(unix)]
 fn terminate(pid: u32) -> Result<()> {
-    use nix::sys::signal::{kill, Signal};
+    use nix::sys::signal::{Signal, kill};
     use nix::unistd::Pid;
 
     let nix_pid = Pid::from_raw(pid as i32);

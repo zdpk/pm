@@ -38,7 +38,7 @@ pub fn run(cmd: WorkspaceCommand) -> Result<()> {
 
 fn list() -> Result<()> {
     let (config, manifest) = load_state()?;
-    println!("  {:<12} {:<8} {}", "NAME", "PROJECTS", "PATH");
+    println!("  {:<12} {:<8} PATH", "NAME", "PROJECTS");
 
     for ws in &manifest.workspaces {
         if ws.is_system() {

@@ -11,6 +11,7 @@ pub mod logs;
 #[cfg(unix)]
 pub mod orchestrator;
 pub mod path;
+pub mod planning;
 pub mod plugin;
 pub mod ports;
 pub mod project;

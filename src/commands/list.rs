@@ -123,11 +123,11 @@ pub fn run(options: ListOptions) -> Result<()> {
         }
 
         match sort {
-            SortField::Accessed => projects.sort_by(|a, b| b.last_accessed.cmp(&a.last_accessed)),
+            SortField::Accessed => projects.sort_by_key(|b| std::cmp::Reverse(b.last_accessed)),
             SortField::Name => projects.sort_by(|a, b| a.name.cmp(&b.name)),
             SortField::Path => projects.sort_by(|a, b| a.dir.cmp(&b.dir)),
-            SortField::Added => projects.sort_by(|a, b| b.added_at.cmp(&a.added_at)),
-            SortField::Frequency => projects.sort_by(|a, b| b.access_count.cmp(&a.access_count)),
+            SortField::Added => projects.sort_by_key(|b| std::cmp::Reverse(b.added_at)),
+            SortField::Frequency => projects.sort_by_key(|b| std::cmp::Reverse(b.access_count)),
             SortField::Status => projects.sort_by(|a, b| {
                 let a_path = project_path(&config, &manifest, a).ok();
                 let b_path = project_path(&config, &manifest, b).ok();

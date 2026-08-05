@@ -4,7 +4,7 @@ use crate::path::{expand_path, validate_project_dir};
 use anyhow::Result;
 use serde_json::Value;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Current manifest schema version produced by this build.
 pub const MANIFEST_VERSION: u32 = 4;
@@ -225,13 +225,27 @@ pub fn list_repo_specs() -> Result<Vec<RepoSpec>> {
 pub fn load_manifest() -> Result<Manifest> {
     ensure_initialized()?;
 
-    if !manifest_path().exists() {
+    let path = manifest_path();
+    if !path.exists() {
         let manifest = Manifest::default();
         save_manifest(&manifest)?;
         return Ok(manifest);
     }
 
-    let content = fs::read_to_string(manifest_path())?;
+    read_manifest(&path)
+}
+
+/// Load the manifest without creating a default file when it is absent.
+///
+/// Read-only callers such as the project-planning dashboard must use this
+/// variant so a request cannot initialize or otherwise mutate PM state.
+pub fn load_manifest_read_only() -> Result<Manifest> {
+    ensure_initialized()?;
+    read_manifest(&manifest_path())
+}
+
+fn read_manifest(path: &Path) -> Result<Manifest> {
+    let content = fs::read_to_string(path)?;
     let raw: Value = serde_json::from_str(&content)?;
     validate_manifest_shape(&raw)?;
 
@@ -335,6 +349,43 @@ pub fn save_all(config: &Config, manifest: &Manifest) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::TestEnv;
+
+    #[test]
+    fn load_manifest_read_only_does_not_create_a_missing_manifest() {
+        let env = TestEnv::new();
+        let path = env.config_dir.join("manifest.json");
+        fs::remove_file(&path).expect("remove test manifest");
+
+        let error = load_manifest_read_only().expect_err("missing manifest must be reported");
+
+        assert!(
+            error
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound),
+            "missing manifest should remain an I/O not-found error: {error}"
+        );
+        assert!(
+            !path.exists(),
+            "read-only loading must not create a default manifest"
+        );
+    }
+
+    #[test]
+    fn load_manifest_read_only_does_not_rewrite_an_invalid_manifest() {
+        let env = TestEnv::new();
+        let path = env.config_dir.join("manifest.json");
+        let invalid = b"{\"version\":4,\"projects\":";
+        fs::write(&path, invalid).expect("write invalid manifest");
+
+        load_manifest_read_only().expect_err("invalid manifest must be reported");
+
+        assert_eq!(
+            fs::read(&path).expect("read invalid manifest after load"),
+            invalid,
+            "read-only loading must preserve invalid source bytes"
+        );
+    }
 
     #[test]
     fn validate_manifest_shape_accepts_v4_manifest() {
@@ -465,12 +516,16 @@ mod tests {
         assert_eq!(migrated.version, 2);
         assert_eq!(migrated.shared.postgres_port, 5432);
         assert_eq!(migrated.shared.redis_port, 6379);
-        assert!(!migrated
-            .ranges
-            .contains_key(&crate::models::PortKind::Database));
-        assert!(!migrated
-            .ranges
-            .contains_key(&crate::models::PortKind::Redis));
+        assert!(
+            !migrated
+                .ranges
+                .contains_key(&crate::models::PortKind::Database)
+        );
+        assert!(
+            !migrated
+                .ranges
+                .contains_key(&crate::models::PortKind::Redis)
+        );
 
         let project = migrated
             .projects

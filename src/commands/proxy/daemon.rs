@@ -32,8 +32,7 @@ pub fn ensure_running() -> Result<u32> {
     }
     spawn_detached()?;
     wait_until_ready(Duration::from_millis(READY_TIMEOUT_MS))?;
-    let pid = check_alive()?
-        .context("daemon failed to start within the readiness window")?;
+    let pid = check_alive()?.context("daemon failed to start within the readiness window")?;
     Ok(pid)
 }
 
@@ -132,8 +131,7 @@ fn write_pid_file(pid: u32) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).ok();
     }
-    fs::write(&path, format!("{pid}\n"))
-        .with_context(|| format!("writing {}", path.display()))?;
+    fs::write(&path, format!("{pid}\n")).with_context(|| format!("writing {}", path.display()))?;
     Ok(())
 }
 
@@ -162,8 +160,7 @@ fn spawn_detached() -> Result<()> {
         cmd.pre_exec(|| {
             // Detach from controlling tty so parent shell exit doesn't
             // SIGHUP us. nix's setsid is a thin wrapper around libc.
-            nix::unistd::setsid()
-                .map_err(|e| std::io::Error::from_raw_os_error(e as i32))?;
+            nix::unistd::setsid().map_err(|e| std::io::Error::from_raw_os_error(e as i32))?;
             Ok(())
         });
     }

@@ -251,17 +251,10 @@ mod tests {
         let refreshed: Vec<&RouteEntry> = data
             .entries
             .iter()
-            .filter(|entry| {
-                entry.project_key == "default/blog"
-                    && entry.service_key == "front"
-            })
+            .filter(|entry| entry.project_key == "default/blog" && entry.service_key == "front")
             .collect();
         assert_eq!(refreshed.len(), 2, "canonical route and alias expected");
-        assert!(
-            refreshed
-                .iter()
-                .all(|entry| entry.upstream_port == 10_002)
-        );
+        assert!(refreshed.iter().all(|entry| entry.upstream_port == 10_002));
 
         let mut hostnames: Vec<&str> = refreshed
             .iter()
@@ -295,15 +288,13 @@ mod tests {
         let data = load_routes().unwrap();
         assert_eq!(data.entries.len(), 3);
         assert!(data.entries.iter().all(|entry| {
-            !(entry.project_key == "default/blog"
-                && entry.service_key == "front")
+            !(entry.project_key == "default/blog" && entry.service_key == "front")
         }));
         assert_eq!(
             data.entries
                 .iter()
                 .filter(|entry| {
-                    entry.project_key == "default/blog"
-                        && entry.service_key == "back"
+                    entry.project_key == "default/blog" && entry.service_key == "back"
                 })
                 .count(),
             2

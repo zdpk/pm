@@ -6,7 +6,10 @@
 //! hostnames return 404.
 
 use super::dashboard;
+use super::dashboard_projects;
 use crate::config::routes_path;
+use crate::planning::cache::PortfolioCache;
+use crate::planning::scanner::ScanOptions;
 use crate::routes::{RoutesData, load_routes};
 use anyhow::Result;
 use bytes::Bytes;
@@ -26,6 +29,7 @@ pub async fn serve(port: u16, dashboard_hosts: Vec<String>, shutdown: Arc<Notify
     let addr = format!("127.0.0.1:{port}");
     let listener = TcpListener::bind(&addr).await?;
     let cache = Arc::new(RwLock::new(RoutesCache::new()));
+    let projects_cache = Arc::new(PortfolioCache::new(ScanOptions::default()));
     eprintln!("pm-daemon: proxy listening on http://{addr}");
     eprintln!(
         "pm-daemon: apps dashboard on {}",
@@ -48,13 +52,19 @@ pub async fn serve(port: u16, dashboard_hosts: Vec<String>, shutdown: Arc<Notify
         };
 
         let cache = cache.clone();
+        let projects_cache = projects_cache.clone();
         let dashboard_hosts = dashboard_hosts.clone();
         let io = TokioIo::new(stream);
         tokio::spawn(async move {
             let svc = service_fn(move |req: Request<Incoming>| {
                 let cache = cache.clone();
+                let projects_cache = projects_cache.clone();
                 let dashboard_hosts = dashboard_hosts.clone();
-                async move { Ok::<_, Infallible>(handle(req, cache, port, &dashboard_hosts).await) }
+                async move {
+                    Ok::<_, Infallible>(
+                        handle(req, cache, projects_cache, port, &dashboard_hosts).await,
+                    )
+                }
             });
             if let Err(e) = http1::Builder::new()
                 .serve_connection(io, svc)
@@ -75,6 +85,7 @@ pub async fn serve(port: u16, dashboard_hosts: Vec<String>, shutdown: Arc<Notify
 async fn handle(
     req: Request<Incoming>,
     cache: Arc<RwLock<RoutesCache>>,
+    projects_cache: Arc<PortfolioCache>,
     proxy_port: u16,
     dashboard_hosts: &[String],
 ) -> Response<Full<Bytes>> {
@@ -92,6 +103,10 @@ async fn handle(
     };
 
     if dashboard::is_dashboard_host(&host, dashboard_hosts) {
+        if is_projects_api_path(req.uri().path()) {
+            return dashboard_projects::response(req.method(), req.headers(), projects_cache).await;
+        }
+
         let routes = {
             let mut guard = cache.write().await;
             guard.refresh_if_changed();
@@ -158,6 +173,10 @@ fn strip_port(host: &str) -> String {
         Some((h, _port)) => h.to_string(),
         None => host.to_string(),
     }
+}
+
+fn is_projects_api_path(path: &str) -> bool {
+    path == "/api/projects"
 }
 
 fn error(status: StatusCode, msg: &str) -> Response<Full<Bytes>> {
@@ -234,5 +253,12 @@ mod tests {
             "http://pm.localhost:7100/"
         );
         assert_eq!(super::super::dashboard_url(80), "http://pm.localhost/");
+    }
+
+    #[test]
+    fn projects_api_path_is_exact_and_process_path_remains_separate() {
+        assert!(is_projects_api_path("/api/projects"));
+        assert!(!is_projects_api_path("/api/projects/"));
+        assert!(!is_projects_api_path("/api/dashboard"));
     }
 }

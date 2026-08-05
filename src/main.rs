@@ -5,9 +5,10 @@ mod error;
 mod foreground_processes;
 mod git;
 mod history;
+mod log_rotation;
 mod models;
 mod path;
-mod log_rotation;
+mod planning;
 mod plugin;
 mod project;
 mod reconcile;
@@ -20,7 +21,7 @@ mod templates;
 mod test_support;
 
 use anyhow::Result;
-use clap::{error::ErrorKind, Parser};
+use clap::{Parser, error::ErrorKind};
 use cli::{Cli, Commands};
 
 fn main() -> Result<()> {
@@ -29,11 +30,11 @@ fn main() -> Result<()> {
         Err(err) => {
             if err.kind() == ErrorKind::InvalidSubcommand {
                 let args: Vec<String> = std::env::args().collect();
-                if let Some(name) = args.get(1) {
-                    if let Some(plugin) = plugin::find_plugin(name) {
-                        let plugin_args: Vec<String> = args.into_iter().skip(2).collect();
-                        return plugin::run_plugin(&plugin, &plugin_args);
-                    }
+                if let Some(name) = args.get(1)
+                    && let Some(plugin) = plugin::find_plugin(name)
+                {
+                    let plugin_args: Vec<String> = args.iter().skip(2).cloned().collect();
+                    return plugin::run_plugin(&plugin, &plugin_args);
                 }
             }
 
@@ -114,6 +115,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Check => commands::check::run(),
         Commands::Plugin(command) => commands::plugin::run(command),
         Commands::Project(cmd) => commands::project::run(cmd),
+        Commands::Planning(cmd) => commands::planning::run(cmd),
         Commands::Db(cmd) => commands::db::run(cmd),
         Commands::Proxy(cmd) => commands::proxy::run(cmd),
         Commands::Daemon { foreground } => commands::proxy::run_daemon(foreground),

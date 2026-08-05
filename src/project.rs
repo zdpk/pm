@@ -55,6 +55,14 @@ pub struct ServiceDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub framework: Option<String>,
 
+    /// Service-level language override used by the read-only technical profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+
+    /// Marks the primary presentation service for portfolio display.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary: Option<bool>,
+
     /// Reserved for path-based routing (Phase 2). Currently parsed but ignored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
@@ -278,10 +286,10 @@ pub fn detect_language(project_dir: &Path, manifest: &GlobalManifest) -> Option<
         for marker in &lang.markers {
             if marker.contains('*') {
                 // Glob pattern like "*.c"
-                if let Some(ext) = marker.strip_prefix("*.") {
-                    if has_files_with_extension(project_dir, ext) {
-                        return Some(lang.id.clone());
-                    }
+                if let Some(ext) = marker.strip_prefix("*.")
+                    && has_files_with_extension(project_dir, ext)
+                {
+                    return Some(lang.id.clone());
                 }
             } else if project_dir.join(marker).exists() {
                 return Some(lang.id.clone());
@@ -340,20 +348,20 @@ fn detect_ts_framework(dir: &Path) -> Option<String> {
 
 fn detect_python_framework(dir: &Path) -> Option<String> {
     let pyproject = dir.join("pyproject.toml");
-    if let Ok(content) = fs::read_to_string(pyproject) {
-        if content.contains("fastapi") {
-            return Some("fastapi".to_string());
-        }
+    if let Ok(content) = fs::read_to_string(pyproject)
+        && content.contains("fastapi")
+    {
+        return Some("fastapi".to_string());
     }
     None
 }
 
 fn detect_dart_framework(dir: &Path) -> Option<String> {
     let pubspec = dir.join("pubspec.yaml");
-    if let Ok(content) = fs::read_to_string(pubspec) {
-        if content.contains("flutter") {
-            return Some("flutter".to_string());
-        }
+    if let Ok(content) = fs::read_to_string(pubspec)
+        && content.contains("flutter")
+    {
+        return Some("flutter".to_string());
     }
     None
 }
@@ -1219,12 +1227,16 @@ mod tests {
 
         let files = load_config_manifest(dir.path(), "rust", None).unwrap();
         assert_eq!(files.len(), 2); // rustfmt.toml + .gitignore
-        assert!(files
-            .iter()
-            .any(|(_, e)| e.path == "rustfmt.toml" && e.strategy == FileStrategy::Managed));
-        assert!(files
-            .iter()
-            .any(|(_, e)| e.path == ".gitignore" && e.strategy == FileStrategy::Merged));
+        assert!(
+            files
+                .iter()
+                .any(|(_, e)| e.path == "rustfmt.toml" && e.strategy == FileStrategy::Managed)
+        );
+        assert!(
+            files
+                .iter()
+                .any(|(_, e)| e.path == ".gitignore" && e.strategy == FileStrategy::Merged)
+        );
     }
 
     #[test]
@@ -1234,9 +1246,11 @@ mod tests {
 
         let files = load_config_manifest(dir.path(), "rust", Some("axum")).unwrap();
         assert_eq!(files.len(), 3); // common(2) + axum(1)
-        assert!(files
-            .iter()
-            .any(|(_, e)| e.path == "Dockerfile" && e.strategy == FileStrategy::Template));
+        assert!(
+            files
+                .iter()
+                .any(|(_, e)| e.path == "Dockerfile" && e.strategy == FileStrategy::Template)
+        );
     }
 
     #[test]
@@ -1341,7 +1355,7 @@ mod tests {
         let gitignore = fs::read_to_string(project.path().join(".gitignore")).unwrap();
         assert!(gitignore.contains("*.log")); // original preserved
         assert!(gitignore.contains("/target")); // merged from source
-                                                // Template: created
+        // Template: created
         assert_eq!(
             fs::read_to_string(project.path().join("Dockerfile")).unwrap(),
             "FROM rust:1.78"
@@ -1519,6 +1533,30 @@ services:
         let back = &config.services["back"];
         assert_eq!(back.dir.as_deref(), Some("backend"));
         assert_eq!(back.framework.as_deref(), Some("axum"));
+    }
+
+    #[test]
+    fn service_language_and_primary_are_typed_and_optional() {
+        let yaml = r#"
+language: ts
+framework: nextjs
+config_version: abc123
+services:
+  front:
+    language: ts
+    primary: true
+  back:
+    language: rust
+    framework: axum
+"#;
+        let config: ProjConfig = serde_yaml::from_str(yaml).unwrap();
+        let front = &config.services["front"];
+        assert_eq!(front.language.as_deref(), Some("ts"));
+        assert_eq!(front.primary, Some(true));
+
+        let back = &config.services["back"];
+        assert_eq!(back.language.as_deref(), Some("rust"));
+        assert_eq!(back.primary, None);
     }
 
     #[test]

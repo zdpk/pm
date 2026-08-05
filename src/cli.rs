@@ -241,6 +241,10 @@ pub enum Commands {
     #[command(visible_alias = "p", subcommand)]
     Project(ProjectCommand),
 
+    /// Product governance and delivery planning
+    #[command(subcommand)]
+    Planning(PlanningCommand),
+
     /// Tail the log of a running service.
     Logs {
         /// Service identifier (e.g. front, back). Required when the project
@@ -405,6 +409,81 @@ pub enum ProjectCommand {
         /// without flags to see the auto-derived defaults.
         #[arg(long)]
         categories: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum PlanningCommand {
+    /// Add a repository-local product descriptor without moving existing documents
+    Init {
+        /// Registered project target (default: project containing the current directory)
+        target: Option<String>,
+
+        /// Product display name (default: manifest project name)
+        #[arg(long)]
+        name: Option<String>,
+
+        /// Product kind
+        #[arg(long, value_parser = ["application", "service", "library", "tool"])]
+        kind: Option<String>,
+
+        /// Short product summary
+        #[arg(long)]
+        summary: Option<String>,
+
+        /// Product lifecycle status
+        #[arg(long, value_parser = ["active", "paused", "archived"])]
+        status: Option<String>,
+
+        /// Product delivery stage
+        #[arg(long, value_parser = ["discovery", "planning", "build", "operate", "sunset"])]
+        stage: Option<String>,
+
+        /// Existing or new repository-relative PRD path
+        #[arg(long)]
+        prd: Option<String>,
+
+        /// Existing repository-relative OpenSpec root to adopt
+        #[arg(long)]
+        planning_root: Option<String>,
+
+        /// Print the files that would be created without writing them
+        #[arg(long)]
+        dry_run: bool,
+    },
+
+    /// Show provider-neutral planning status
+    Status {
+        /// Registered project target (default: project containing the current directory)
+        #[arg(conflicts_with = "all")]
+        target: Option<String>,
+
+        /// Show every project in non-system workspaces
+        #[arg(long)]
+        all: bool,
+
+        /// Emit the versioned JSON read model
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Validate product, technical, and planning configuration without writing
+    Check {
+        /// Registered project target (default: project containing the current directory)
+        #[arg(conflicts_with = "all")]
+        target: Option<String>,
+
+        /// Check every project in non-system workspaces
+        #[arg(long)]
+        all: bool,
+
+        /// Return a failing exit for invalid or unsafe planning state
+        #[arg(long)]
+        strict: bool,
+
+        /// Emit machine-readable JSON
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -695,5 +774,55 @@ mod tests {
                 .expect("flags should conflict");
             assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
         }
+    }
+
+    #[test]
+    fn planning_init_parses_version_one_fields() {
+        let cli = Cli::try_parse_from([
+            "pm",
+            "planning",
+            "init",
+            "@personal/pm",
+            "--name",
+            "PM",
+            "--kind",
+            "tool",
+            "--summary",
+            "Project manager",
+            "--status",
+            "active",
+            "--stage",
+            "build",
+            "--prd",
+            "docs/product/PRD.md",
+            "--planning-root",
+            "openspec",
+            "--dry-run",
+        ])
+        .expect("planning init flags should parse");
+
+        match cli.command {
+            Commands::Planning(PlanningCommand::Init {
+                target,
+                kind,
+                planning_root,
+                dry_run,
+                ..
+            }) => {
+                assert_eq!(target.as_deref(), Some("@personal/pm"));
+                assert_eq!(kind.as_deref(), Some("tool"));
+                assert_eq!(planning_root.as_deref(), Some("openspec"));
+                assert!(dry_run);
+            }
+            _ => panic!("expected planning init command"),
+        }
+    }
+
+    #[test]
+    fn planning_status_all_conflicts_with_target() {
+        let error = Cli::try_parse_from(["pm", "planning", "status", "pm", "--all"])
+            .err()
+            .expect("target and --all should conflict");
+        assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
     }
 }

@@ -207,14 +207,13 @@ pub fn resolve_project(project_name: Option<String>) -> Result<(String, Project,
     let project = match project_name {
         Some(target) => {
             let (workspace_name, project_name) = parse_target(target);
-            if let Some(workspace_name) = &workspace_name {
-                if !manifest
+            if let Some(workspace_name) = &workspace_name
+                && !manifest
                     .workspaces
                     .iter()
                     .any(|workspace| &workspace.name == workspace_name)
-                {
-                    return Err(PmError::WorkspaceNotFound(workspace_name.clone()).into());
-                }
+            {
+                return Err(PmError::WorkspaceNotFound(workspace_name.clone()).into());
             }
 
             manifest

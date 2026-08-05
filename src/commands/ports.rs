@@ -3,7 +3,7 @@ use crate::config::{load_ports, save_ports};
 use crate::error::PmError;
 use crate::models::{PortKind, PortProject, PortService, PortsData, Project};
 use crate::state::{detect_current_project, load_state, parse_target, project_path_display};
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use colored::Colorize;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -159,9 +159,8 @@ fn check(project_name: Option<String>, all: bool) -> Result<()> {
     println!();
     if has_per_project_issue {
         println!(
-            "{} {}",
+            "{} Review duplicate rows. Bound means localhost already has a listener on that port.",
             "!".yellow(),
-            "Review duplicate rows. Bound means localhost already has a listener on that port."
         );
     } else if shared_bound {
         println!(
@@ -223,19 +222,19 @@ fn repair(project_name: Option<String>) -> Result<()> {
         }
 
         let new_port = choose_port(&ports, service.kind, Some((&project_key, &service_key)))?;
-        if let Some(entry) = ports.projects.get_mut(&project_key) {
-            if let Some(target) = entry.services.get_mut(&service_key) {
-                target.port = new_port;
-                repaired += 1;
-                println!(
-                    "{} Repaired {}.{} {} -> {}",
-                    "✓".green(),
-                    project.name.cyan(),
-                    service_key.cyan(),
-                    service.port,
-                    new_port
-                );
-            }
+        if let Some(entry) = ports.projects.get_mut(&project_key)
+            && let Some(target) = entry.services.get_mut(&service_key)
+        {
+            target.port = new_port;
+            repaired += 1;
+            println!(
+                "{} Repaired {}.{} {} -> {}",
+                "✓".green(),
+                project.name.cyan(),
+                service_key.cyan(),
+                service.port,
+                new_port
+            );
         }
     }
 
@@ -398,14 +397,13 @@ fn resolve_project(project_name: Option<String>) -> Result<(String, Project, Str
     let project = match project_name {
         Some(target) => {
             let (workspace_name, project_name) = parse_target(target);
-            if let Some(workspace_name) = &workspace_name {
-                if !manifest
+            if let Some(workspace_name) = &workspace_name
+                && !manifest
                     .workspaces
                     .iter()
                     .any(|workspace| &workspace.name == workspace_name)
-                {
-                    return Err(PmError::WorkspaceNotFound(workspace_name.clone()).into());
-                }
+            {
+                return Err(PmError::WorkspaceNotFound(workspace_name.clone()).into());
             }
 
             manifest

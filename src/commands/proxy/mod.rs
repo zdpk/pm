@@ -18,6 +18,8 @@ pub mod daemon;
 #[cfg(unix)]
 mod dashboard;
 #[cfg(unix)]
+mod dashboard_projects;
+#[cfg(unix)]
 mod reverse;
 
 use crate::cli::ProxyCommand;

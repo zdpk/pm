@@ -121,7 +121,7 @@ mod tests {
     use super::*;
     use crate::config::load_manifest;
     use crate::state::{load_state, save_state};
-    use crate::test_support::{init_git_repo, TestEnv};
+    use crate::test_support::{TestEnv, init_git_repo};
 
     fn external_repo(env: &TestEnv, name: &str) -> std::path::PathBuf {
         let target = env.tempdir_path().join("external").join(name);
@@ -251,15 +251,19 @@ mod tests {
         assert!(err.to_string().contains("occupied"), "got: {err}");
         // The pre-existing real dir is untouched (not replaced by a symlink),
         // and nothing was registered.
-        assert!(!std::fs::symlink_metadata(&convention)
-            .unwrap()
-            .file_type()
-            .is_symlink());
-        assert!(!load_manifest()
-            .unwrap()
-            .projects
-            .iter()
-            .any(|p| p.name == "widgets"));
+        assert!(
+            !std::fs::symlink_metadata(&convention)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(
+            !load_manifest()
+                .unwrap()
+                .projects
+                .iter()
+                .any(|p| p.name == "widgets")
+        );
     }
 
     #[test]

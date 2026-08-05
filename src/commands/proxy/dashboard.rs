@@ -335,7 +335,10 @@ fn dashboard_index_response(method: &Method) -> Response<Full<Bytes>> {
         .expect("valid dashboard index response")
 }
 
-fn dashboard_api_response(method: &Method, snapshot: &DashboardSnapshot) -> Response<Full<Bytes>> {
+pub(super) fn dashboard_api_response<T: Serialize>(
+    method: &Method,
+    snapshot: &T,
+) -> Response<Full<Bytes>> {
     let json = serde_json::to_vec(snapshot).expect("dashboard snapshot is serializable");
     let content_length = json.len();
     let body = if method == Method::HEAD {
@@ -349,16 +352,18 @@ fn dashboard_api_response(method: &Method, snapshot: &DashboardSnapshot) -> Resp
         .header(CONTENT_TYPE, "application/json; charset=utf-8")
         .header(CACHE_CONTROL, "no-store")
         .header(CONTENT_LENGTH, content_length.to_string())
+        .header("content-security-policy", CONTENT_SECURITY_POLICY)
         .header("x-content-type-options", "nosniff")
+        .header("referrer-policy", "no-referrer")
         .body(Full::new(body))
         .expect("valid dashboard API response")
 }
 
-fn is_read_method(method: &Method) -> bool {
+pub(super) fn is_read_method(method: &Method) -> bool {
     method == Method::GET || method == Method::HEAD
 }
 
-fn method_not_allowed(method: &Method) -> Response<Full<Bytes>> {
+pub(super) fn method_not_allowed(method: &Method) -> Response<Full<Bytes>> {
     plain_response(
         method,
         StatusCode::METHOD_NOT_ALLOWED,
@@ -367,7 +372,7 @@ fn method_not_allowed(method: &Method) -> Response<Full<Bytes>> {
     )
 }
 
-fn plain_response(
+pub(super) fn plain_response(
     method: &Method,
     status: StatusCode,
     message: &str,
@@ -385,7 +390,9 @@ fn plain_response(
         .header(CONTENT_TYPE, "text/plain; charset=utf-8")
         .header(CACHE_CONTROL, "no-store")
         .header(CONTENT_LENGTH, content_length.to_string())
-        .header("x-content-type-options", "nosniff");
+        .header("content-security-policy", CONTENT_SECURITY_POLICY)
+        .header("x-content-type-options", "nosniff")
+        .header("referrer-policy", "no-referrer");
     if let Some(value) = allow {
         builder = builder.header(ALLOW, value);
     }

@@ -366,7 +366,9 @@ pub fn run(
                 continue;
             }
             match adopt_one(&manifest, entry) {
-                Ok(project) => adopts.push((entry.clone(), AdoptCandidate::Ready(project))),
+                Ok(project) => {
+                    adopts.push((entry.clone(), AdoptCandidate::Ready(Box::new(project))))
+                }
                 Err(skip) => adopts.push((entry.clone(), AdoptCandidate::Skip(skip))),
             }
         }
@@ -523,7 +525,7 @@ pub fn run(
                     println!("  · skipped");
                     continue;
                 }
-                manifest.projects.push(project);
+                manifest.projects.push(*project);
                 adopted_count += 1;
                 println!("{} Adopted {}/{}", "✓".green(), entry.workspace, entry.dir);
             }
@@ -611,7 +613,7 @@ pub fn run(
 }
 
 enum AdoptCandidate {
-    Ready(crate::models::Project),
+    Ready(Box<crate::models::Project>),
     Skip(AdoptSkip),
 }
 
@@ -688,11 +690,11 @@ fn run_restores(restores: Vec<RestoreTask>, jobs: usize) -> Result<()> {
                     break;
                 };
 
-                if let Some(parent) = task.path.parent() {
-                    if let Err(err) = std::fs::create_dir_all(parent) {
-                        messages.push(format!("✗ '{}' failed: {}", task.name, err));
-                        continue;
-                    }
+                if let Some(parent) = task.path.parent()
+                    && let Err(err) = std::fs::create_dir_all(parent)
+                {
+                    messages.push(format!("✗ '{}' failed: {}", task.name, err));
+                    continue;
                 }
 
                 match clone_repo(&task.remote, &task.path) {
@@ -725,7 +727,7 @@ mod tests {
     use crate::config::{load_history, load_manifest};
     use crate::models::{HistoryAction, Project, Workspace};
     use crate::state::save_state;
-    use crate::test_support::{init_git_repo, TestEnv};
+    use crate::test_support::{TestEnv, init_git_repo};
 
     fn seed_workspace(env: &TestEnv, name: &str) {
         let (config, mut manifest) = load_state().unwrap();
@@ -1042,13 +1044,7 @@ mod tests {
             Some(saved_remote),
             "../origin.git",
         );
-        seed_git_project(
-            &env,
-            "default",
-            "without_saved",
-            None,
-            "./origin.git",
-        );
+        seed_git_project(&env, "default", "without_saved", None, "./origin.git");
 
         run_remotes(None, true, false).expect("relative origins should be skipped");
 
@@ -1076,13 +1072,7 @@ mod tests {
         let origin = env.tempdir_path().join("origin.git");
         init_git_repo(&origin);
         let absolute_remote = origin.to_string_lossy().into_owned();
-        seed_git_project(
-            &env,
-            "default",
-            "widgets",
-            None,
-            &absolute_remote,
-        );
+        seed_git_project(&env, "default", "widgets", None, &absolute_remote);
 
         run_remotes(None, true, false).expect("absolute local origin should be persisted");
 
@@ -1361,10 +1351,11 @@ mod tests {
         p.link = Some("/nonexistent/widgets".to_string());
         manifest.projects.push(p);
         save_state(&config, &manifest).unwrap();
-        assert!(env
-            .project_dir("default", "widgets")
-            .symlink_metadata()
-            .is_err());
+        assert!(
+            env.project_dir("default", "widgets")
+                .symlink_metadata()
+                .is_err()
+        );
 
         // Default sync must not clone (or prune) the linked project.
         run(None, true, 1, false, false, false).expect("sync should be a no-op for links");

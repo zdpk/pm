@@ -4,7 +4,7 @@ use crate::models::RepoSpecMetadata;
 use crate::state::{
     detect_current_project, find_project, find_project_mut, load_state, save_state,
 };
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use chrono::Utc;
 use colored::Colorize;
 
@@ -98,10 +98,10 @@ fn status(project_name: Option<String>) -> Result<()> {
             println!("{} {}", "Version:".dimmed(), metadata.version);
             println!("{} {}", "Applied:".dimmed(), metadata.applied_at);
 
-            if let Ok(spec) = load_repo_spec(&metadata.id) {
-                if spec.version != metadata.version {
-                    println!("{} {}", "Current spec:".dimmed(), spec.version.yellow());
-                }
+            if let Ok(spec) = load_repo_spec(&metadata.id)
+                && spec.version != metadata.version
+            {
+                println!("{} {}", "Current spec:".dimmed(), spec.version.yellow());
             }
         }
         None => {

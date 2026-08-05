@@ -14,8 +14,8 @@ pub fn save_state(config: &Config, manifest: &Manifest) -> Result<()> {
 }
 
 pub fn parse_target(target: String) -> (Option<String>, String) {
-    if target.starts_with('@') {
-        let parts: Vec<&str> = target[1..].splitn(2, '/').collect();
+    if let Some(stripped) = target.strip_prefix('@') {
+        let parts: Vec<&str> = stripped.splitn(2, '/').collect();
         if parts.len() == 2 {
             return (Some(parts[0].to_string()), parts[1].to_string());
         }

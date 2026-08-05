@@ -355,9 +355,7 @@ mod tests {
     #[test]
     fn cwd_independent_remotes_allow_only_absolute_local_paths() {
         assert!(remote_is_cwd_independent("/srv/git/widgets.git"));
-        assert!(remote_is_cwd_independent(
-            "file:///srv/git/widgets.git"
-        ));
+        assert!(remote_is_cwd_independent("file:///srv/git/widgets.git"));
 
         for remote in [
             "widgets.git",

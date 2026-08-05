@@ -72,11 +72,7 @@ pub fn start(
 
     // 3. Ensure the daemon is running.
     let daemon_pid = proxy_daemon::ensure_running()?;
-    eprintln!(
-        "  {} daemon ready (pid {})",
-        "✓".green(),
-        daemon_pid
-    );
+    eprintln!("  {} daemon ready (pid {})", "✓".green(), daemon_pid);
 
     // 4. For each service: allocate port (if missing), spawn, register route.
     for (name, resolved) in &services_to_start {
@@ -165,7 +161,10 @@ fn spawn_service(
 
     let mut env = build_port_env(workspace, project)?;
     // Service-specific port — overlays the kind's default APP_PORT/etc.
-    env.insert(env_var_for_kind(resolved.port_kind).into(), port.to_string());
+    env.insert(
+        env_var_for_kind(resolved.port_kind).into(),
+        port.to_string(),
+    );
 
     let (program, args) = split_dev_cmd(&resolved.dev_cmd);
     let mut cmd = Command::new(&program);
@@ -180,14 +179,16 @@ fn spawn_service(
         cmd.pre_exec(|| {
             // Detach from the CLI's process group so Ctrl+C in the parent
             // shell does not propagate to long-running services.
-            nix::unistd::setsid()
-                .map_err(|e| std::io::Error::from_raw_os_error(e as i32))?;
+            nix::unistd::setsid().map_err(|e| std::io::Error::from_raw_os_error(e as i32))?;
             Ok(())
         });
     }
 
     let child = cmd.spawn().with_context(|| {
-        format!("spawning service '{service_key}' (cmd: {})", resolved.dev_cmd)
+        format!(
+            "spawning service '{service_key}' (cmd: {})",
+            resolved.dev_cmd
+        )
     })?;
     let pid = child.id();
     // Important: do not wait. Drop the Child handle so it doesn't reap on
@@ -319,7 +320,8 @@ fn pick_random_port(ports: &crate::models::PortsData, kind: PortKind) -> Result<
     // Time-seeded offset (matches existing `pm ports assign` behaviour).
     let seed = chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64;
     for offset in 0..span {
-        let step = ((seed.wrapping_add(u64::from(offset).wrapping_mul(7919))) % u64::from(span)) as u16;
+        let step =
+            ((seed.wrapping_add(u64::from(offset).wrapping_mul(7919))) % u64::from(span)) as u16;
         let candidate = range.start + step;
         if used.contains(&candidate) {
             continue;
@@ -328,7 +330,10 @@ fn pick_random_port(ports: &crate::models::PortsData, kind: PortKind) -> Result<
             return Ok(candidate);
         }
     }
-    Err(anyhow::anyhow!("no available port in {} range", kind.as_str()))
+    Err(anyhow::anyhow!(
+        "no available port in {} range",
+        kind.as_str()
+    ))
 }
 
 // ── Database helpers ──
@@ -373,10 +378,7 @@ fn open_service_log(workspace: &str, project: &str, service: &str) -> Result<Pat
     );
 
     // Touch the file so subsequent OpenOptions::append succeeds.
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)?;
+    OpenOptions::new().create(true).append(true).open(&path)?;
     Ok(path)
 }
 
@@ -405,12 +407,7 @@ fn print_summary(workspace: &str, project: &str, services: &[(String, ResolvedSe
         } else {
             format!("{name}.{project}.{workspace}.localhost")
         };
-        println!(
-            "  {} http://{}:{}/",
-            "→".cyan(),
-            host,
-            proxy_port
-        );
+        println!("  {} http://{}:{}/", "→".cyan(), host, proxy_port);
     }
     println!();
     println!(
@@ -469,19 +466,12 @@ mod tests {
     #[test]
     fn running_service_repairs_missing_route_without_respawn() {
         let _env = TestEnv::new();
-        svc_state::upsert(
-            "work",
-            "api",
-            "back",
-            sample_service_state(26_918),
-        )
-        .unwrap();
+        svc_state::upsert("work", "api", "back", sample_service_state(26_918)).unwrap();
         assert!(routes::load_routes().unwrap().entries.is_empty());
 
-        let running =
-            reconcile_existing_service_route("work", "api", "back", |_| true)
-                .unwrap()
-                .expect("live service should short-circuit spawning");
+        let running = reconcile_existing_service_route("work", "api", "back", |_| true)
+            .unwrap()
+            .expect("live service should short-circuit spawning");
 
         assert_eq!(running.port, 26_918);
         let data = routes::load_routes().unwrap();
@@ -495,19 +485,11 @@ mod tests {
     #[test]
     fn dead_service_removes_stale_route_before_restart() {
         let _env = TestEnv::new();
-        svc_state::upsert(
-            "work",
-            "api",
-            "back",
-            sample_service_state(26_918),
-        )
-        .unwrap();
+        svc_state::upsert("work", "api", "back", sample_service_state(26_918)).unwrap();
         routes::register_service("work", "api", "back", 26_918).unwrap();
         routes::register_service("work", "api", "front", 16_918).unwrap();
 
-        let running =
-            reconcile_existing_service_route("work", "api", "back", |_| false)
-                .unwrap();
+        let running = reconcile_existing_service_route("work", "api", "back", |_| false).unwrap();
 
         assert!(running.is_none(), "dead service must proceed to restart");
         let data = routes::load_routes().unwrap();

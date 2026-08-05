@@ -8,7 +8,7 @@
 
 use crate::cli::DbCommand;
 use crate::config::load_config;
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use colored::Colorize;
 use std::net::TcpListener;
 use std::process::{Command, Stdio};

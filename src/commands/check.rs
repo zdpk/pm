@@ -1,4 +1,4 @@
-use crate::reconcile::{classify, repairable_target, scan_base_root, ConflictKind};
+use crate::reconcile::{ConflictKind, classify, repairable_target, scan_base_root};
 use crate::state::{load_state, project_path, project_path_display};
 use anyhow::Result;
 use colored::Colorize;

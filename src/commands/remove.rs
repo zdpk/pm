@@ -197,7 +197,7 @@ fn clear_current_project(config: &mut crate::models::Config, project: &str) {
 mod tests {
     use super::*;
     use crate::config::load_manifest;
-    use crate::test_support::{init_git_repo, TestEnv};
+    use crate::test_support::{TestEnv, init_git_repo};
 
     /// Link an external git repo as project `widgets` in `default`; return the
     /// external target path.
@@ -220,10 +220,12 @@ mod tests {
         let env = TestEnv::new();
         let target = link_widgets(&env);
         let convention = env.project_dir("default", "widgets");
-        assert!(std::fs::symlink_metadata(&convention)
-            .unwrap()
-            .file_type()
-            .is_symlink());
+        assert!(
+            std::fs::symlink_metadata(&convention)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
 
         run("widgets".to_string(), true, false, false).expect("rm should succeed");
 
