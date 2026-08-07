@@ -45,7 +45,7 @@ pub enum Commands {
 
     /// Link an existing external git repo into the convention path via a
     /// symlink, without moving it. The repo keeps living at `<path>`; pm
-    /// manages only the symlink and the manifest entry. Unix-only.
+    /// manages only the symlink and the manifest entry.
     Link {
         /// Path to an existing git repository to link
         path: String,

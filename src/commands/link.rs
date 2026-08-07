@@ -12,8 +12,7 @@ use regex::Regex;
 /// Creates a symlink at `<base_root>/<workspace>/<dir>` pointing at the
 /// canonicalized `<path>` and registers the project in the manifest with a
 /// `link` target. The external repository is never moved or copied — pm
-/// manages only the symlink and the manifest entry. Symlink creation is
-/// Unix-only; on other platforms the command fails before touching state.
+/// manages only the symlink and the manifest entry.
 pub fn run(
     path: String,
     name: Option<String>,
@@ -75,8 +74,8 @@ pub fn run(
         return Err(PmError::LinkPathOccupied(convention.display().to_string()).into());
     }
 
-    // Create the symlink (Unix-only). Failing here leaves the manifest
-    // untouched because we persist state only afterwards.
+    // Failing here leaves the manifest untouched because we persist state
+    // only afterwards.
     crate::path::create_symlink(&target, &convention)?;
 
     let remote = get_remote_url(&target_str);

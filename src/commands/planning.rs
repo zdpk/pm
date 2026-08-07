@@ -1200,7 +1200,6 @@ mod tests {
         assert!(second.is_err(), "a descriptor must never be overwritten");
     }
 
-    #[cfg(unix)]
     #[test]
     fn planning_init_rejects_default_prd_symlink_escape() {
         use std::os::unix::fs::symlink;
@@ -1227,7 +1226,6 @@ mod tests {
         assert!(!root.join(".pm/product.yaml").exists());
     }
 
-    #[cfg(unix)]
     #[test]
     fn anchored_init_writer_cleans_descriptor_when_prd_creation_fails() {
         use std::os::unix::fs::symlink;

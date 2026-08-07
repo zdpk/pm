@@ -60,10 +60,7 @@ pub fn validate_project_dir(dir: &str) -> Result<(), PmError> {
 }
 
 /// Create a symlink at `link` pointing at `target`, creating parent
-/// directories as needed. Symlink creation is Unix-only; on other platforms
-/// this returns `PmError::LinkNotSupported`. Shared by `pm link` and `pm sync`
-/// link repair so the platform gate lives in exactly one place.
-#[cfg(unix)]
+/// directories as needed. Shared by `pm link` and `pm sync` link repair.
 pub(crate) fn create_symlink(target: &Path, link: &Path) -> anyhow::Result<()> {
     if let Some(parent) = link.parent() {
         std::fs::create_dir_all(parent)?;
@@ -77,11 +74,6 @@ pub(crate) fn create_symlink(target: &Path, link: &Path) -> anyhow::Result<()> {
         )
     })?;
     Ok(())
-}
-
-#[cfg(not(unix))]
-pub(crate) fn create_symlink(_target: &Path, _link: &Path) -> anyhow::Result<()> {
-    Err(PmError::LinkNotSupported.into())
 }
 
 #[cfg(test)]

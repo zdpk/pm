@@ -8,8 +8,6 @@ use crate::commands::run::resolve_project;
 use crate::routes;
 use crate::services as svc_state;
 use anyhow::Result;
-#[cfg(not(unix))]
-use anyhow::anyhow;
 use colored::Colorize;
 use std::time::Duration;
 
@@ -67,7 +65,6 @@ pub fn run(service: Option<String>, project: Option<String>) -> Result<()> {
     Ok(())
 }
 
-#[cfg(unix)]
 fn terminate(pid: u32) -> Result<()> {
     use nix::sys::signal::{Signal, kill};
     use nix::unistd::Pid;
@@ -98,9 +95,4 @@ fn terminate(pid: u32) -> Result<()> {
         let _ = kill(nix_pid, Signal::SIGKILL);
     }
     Ok(())
-}
-
-#[cfg(not(unix))]
-fn terminate(_pid: u32) -> Result<()> {
-    Err(anyhow!("pm stop signaling is Unix-only in v0.4.0"))
 }

@@ -419,17 +419,12 @@ fn join_capture(
         .map_err(|_| ValidationRunError::Unavailable)
 }
 
-#[cfg(unix)]
 fn configure_validation_process_group(command: &mut Command) {
     use std::os::unix::process::CommandExt;
 
     command.process_group(0);
 }
 
-#[cfg(not(unix))]
-fn configure_validation_process_group(_command: &mut Command) {}
-
-#[cfg(unix)]
 fn terminate_validation_process_group(process_id: u32) {
     use nix::sys::signal::{Signal, killpg};
     use nix::unistd::Pid;
@@ -438,9 +433,6 @@ fn terminate_validation_process_group(process_id: u32) {
         let _ = killpg(Pid::from_raw(process_id), Signal::SIGKILL);
     }
 }
-
-#[cfg(not(unix))]
-fn terminate_validation_process_group(_process_id: u32) {}
 
 fn terminate_validation_process(child: &mut Child) {
     terminate_validation_process_group(child.id());
@@ -1483,7 +1475,6 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
     fn write_executable_script(directory: &Path, name: &str, source: &str) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
 
@@ -1747,7 +1738,6 @@ mod tests {
         assert!(runner.calls.borrow().is_empty());
     }
 
-    #[cfg(unix)]
     #[test]
     fn system_runner_uses_fixed_argv_cwd_environment_and_null_stdin() {
         let (temp, effective, _openspec) = fixture();
@@ -1789,7 +1779,6 @@ printf '%s' '{"version":"1.0.0","results":{"changes":[{"name":"safe-change","val
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn system_runner_enforces_timeout_and_separate_output_bounds() {
         let (temp, effective, _openspec) = fixture();
@@ -2086,7 +2075,6 @@ printf '%s' '{"version":"1.0.0","results":{"changes":[{"name":"safe-change","val
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn artifact_symlink_escape_is_rejected() {
         use std::os::unix::fs::symlink;
@@ -2112,7 +2100,6 @@ printf '%s' '{"version":"1.0.0","results":{"changes":[{"name":"safe-change","val
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn symlinked_change_directory_is_refused() {
         use std::os::unix::fs::symlink;
@@ -2171,7 +2158,6 @@ printf '%s' '{"version":"1.0.0","results":{"changes":[{"name":"safe-change","val
         assert!(discover_inferred_root(&effective).unwrap().is_some());
     }
 
-    #[cfg(unix)]
     #[test]
     fn inference_rejects_symlink_only_markers() {
         use std::os::unix::fs::symlink;

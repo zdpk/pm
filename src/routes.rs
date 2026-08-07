@@ -97,7 +97,6 @@ pub fn save_routes(data: &RoutesData) -> Result<()> {
     let content = serde_json::to_string_pretty(data)?;
     fs::write(&tmp_path, content).with_context(|| format!("writing tmp {}", tmp_path.display()))?;
 
-    #[cfg(unix)]
     {
         // Best-effort advisory lock on the existing file (or tmp if new).
         // We do not block on the lock — if the OS rejects, fall through to

@@ -88,7 +88,6 @@ pub fn is_running(process: &ForegroundProcessState) -> bool {
     }
 }
 
-#[cfg(unix)]
 pub fn process_start_token(pid: u32) -> Option<String> {
     let output = std::process::Command::new("ps")
         .args(["-p", &pid.to_string(), "-o", "lstart="])
@@ -101,21 +100,10 @@ pub fn process_start_token(pid: u32) -> Option<String> {
     (!token.is_empty()).then_some(token)
 }
 
-#[cfg(not(unix))]
-pub fn process_start_token(_pid: u32) -> Option<String> {
-    None
-}
-
-#[cfg(unix)]
 pub fn pid_alive(pid: u32) -> bool {
     use nix::sys::signal::kill;
     use nix::unistd::Pid;
     kill(Pid::from_raw(pid as i32), None).is_ok()
-}
-
-#[cfg(not(unix))]
-pub fn pid_alive(_pid: u32) -> bool {
-    false
 }
 
 struct RegistryLock {

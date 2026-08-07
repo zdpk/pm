@@ -1086,7 +1086,6 @@ mod tests {
         assert_eq!(project.repo_slug, "origin");
     }
 
-    #[cfg(unix)]
     #[test]
     fn sync_remotes_uses_recorded_link_target_not_drifted_symlink() {
         let env = TestEnv::new();
@@ -1128,7 +1127,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn sync_remotes_rejects_recorded_target_replaced_by_symlink() {
         let env = TestEnv::new();
@@ -1375,7 +1373,6 @@ mod tests {
 
     /// Link an external git repo as `widgets` in `default`; return its canonical
     /// target and the convention path (the symlink node).
-    #[cfg(unix)]
     fn link_widgets(env: &TestEnv) -> (std::path::PathBuf, std::path::PathBuf) {
         let target = env.tempdir_path().join("external").join("widgets");
         init_git_repo(&target);
@@ -1393,7 +1390,6 @@ mod tests {
         )
     }
 
-    #[cfg(unix)]
     #[test]
     fn sync_repairs_broken_link_when_target_exists() {
         let env = TestEnv::new();
@@ -1415,7 +1411,6 @@ mod tests {
         assert!(target.join(".git").exists(), "the target must be untouched");
     }
 
-    #[cfg(unix)]
     #[test]
     fn sync_corrects_drifted_link() {
         let env = TestEnv::new();
@@ -1435,7 +1430,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn sync_does_not_repair_link_replaced_by_dir() {
         let env = TestEnv::new();
@@ -1455,7 +1449,6 @@ mod tests {
         assert!(convention.join("keep.txt").exists(), "its contents survive");
     }
 
-    #[cfg(unix)]
     #[test]
     fn sync_dry_run_does_not_repair() {
         let env = TestEnv::new();

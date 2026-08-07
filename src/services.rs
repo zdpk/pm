@@ -132,7 +132,6 @@ pub fn list_project(workspace: &str, project: &str) -> Result<HashMap<String, Se
 #[allow(dead_code)] // wired in by Group 10 (pm stop / pm proxy status)
 /// Filter the in-memory state to only services whose PID is still alive.
 /// Used to clean up stale entries left by ungraceful exits.
-#[cfg(unix)]
 pub fn prune_dead(data: &mut ServicesData) -> usize {
     let mut removed = 0;
     data.projects.retain(|_proj, services| {
@@ -148,16 +147,10 @@ pub fn prune_dead(data: &mut ServicesData) -> usize {
     removed
 }
 
-#[cfg(unix)]
 pub fn pid_alive(pid: u32) -> bool {
     use nix::sys::signal::kill;
     use nix::unistd::Pid;
     kill(Pid::from_raw(pid as i32), None).is_ok()
-}
-
-#[cfg(not(unix))]
-pub fn pid_alive(_pid: u32) -> bool {
-    false
 }
 
 #[cfg(test)]

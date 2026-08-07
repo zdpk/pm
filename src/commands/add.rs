@@ -382,7 +382,6 @@ mod tests {
         assert!(!manifest.projects.iter().any(|p| p.name == "myapp"));
     }
 
-    #[cfg(unix)]
     #[test]
     fn add_aborts_when_destination_is_dangling_symlink() {
         let env = TestEnv::new();

@@ -41,6 +41,8 @@ same workspace layout with `pm sync`.
 
 ## Installation
 
+PM supports Unix only — macOS and Linux.
+
 ### From Source
 
 ```bash
@@ -166,7 +168,7 @@ pm() {
 |---------|-------|-------------|
 | `pm init` | | Initialize PM configuration |
 | `pm add <url\|path>` | | Add a project: clone a git URL, move a local directory, or create the directory when the supplied path is missing |
-| `pm link <path>` | | Link an existing external git repo into the convention path via a symlink, without moving it (Unix-only) |
+| `pm link <path>` | | Link an existing external git repo into the convention path via a symlink, without moving it |
 | `pm list` | `ls` | List projects (`--remote` shows each local repo's live `origin`) |
 | `pm switch <project>` | `sw` | Switch to project directory, optionally restoring it |
 | `pm path <project>` | | Print project path without restoring |
@@ -787,7 +789,7 @@ mount, or a path other tools depend on. `pm link` registers such a repo by
 placing a **symlink** at the convention path instead of moving it:
 
 ```bash
-# Link an external repo into the current workspace (Unix-only).
+# Link an external repo into the current workspace.
 pm link /mnt/shared/widgets
 #   creates base_root/<workspace>/widgets  →  /mnt/shared/widgets
 #   and records the project with that canonical link target.

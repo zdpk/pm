@@ -73,7 +73,6 @@ pub fn run() -> Result<()> {
         Ok(_) => {
             let _ = fs::remove_file(&backup);
             // Preserve execute permission
-            #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 fs::set_permissions(&current_exe, fs::Permissions::from_mode(0o755))?;

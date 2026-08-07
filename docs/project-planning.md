@@ -212,13 +212,12 @@ A nested symlink that resolves outside the effective root is rejected. PM never
 follows an arbitrary repository path simply because it is named in YAML.
 
 Recognized descriptor, technical-profile, OpenSpec metadata, Markdown, task,
-and PRD-metadata reads do not reopen a path after a containment decision. On
-Unix, PM resolves safe in-root symlinks, opens the effective root, and walks the
+and PRD-metadata reads do not reopen a path after a containment decision. PM
+resolves safe in-root symlinks, opens the effective root, and walks the
 canonical relative path with no-follow `openat` operations. The bytes and
 timestamp come from that opened file descriptor, so a rename or symlink swap
 cannot redirect a recognized content read outside the approved root on those
-daemon targets. The non-Unix fallback opens the resolved path and immediately
-revalidates containment, failing closed when drift is detected.
+daemon targets.
 
 `pm planning init` applies the same containment check to both explicit and
 default PRD targets. File creation is anchored to an open project-root

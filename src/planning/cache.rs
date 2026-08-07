@@ -799,7 +799,6 @@ fn fingerprint_metadata(
         },
         Err(_) => return Err(FingerprintError::Unavailable),
     }
-    #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         metadata.dev().hash(&mut fingerprint.hasher);

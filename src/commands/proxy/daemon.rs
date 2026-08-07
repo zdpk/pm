@@ -71,7 +71,6 @@ fn run_inner() -> Result<()> {
     })
 }
 
-#[cfg(unix)]
 async fn wait_for_signal(shutdown: Arc<Notify>) {
     use tokio::signal::unix::{SignalKind, signal};
     let mut sigterm = signal(SignalKind::terminate()).expect("install SIGTERM");
@@ -114,16 +113,10 @@ pub fn check_alive() -> Result<Option<u32>> {
     Ok(Some(pid))
 }
 
-#[cfg(unix)]
 fn pid_alive(pid: u32) -> bool {
     use nix::sys::signal::kill;
     use nix::unistd::Pid;
     kill(Pid::from_raw(pid as i32), None).is_ok()
-}
-
-#[cfg(not(unix))]
-fn pid_alive(_pid: u32) -> bool {
-    false
 }
 
 fn write_pid_file(pid: u32) -> Result<()> {
@@ -138,7 +131,6 @@ fn write_pid_file(pid: u32) -> Result<()> {
 /// Spawn the daemon as a detached child process: same binary, `__daemon`
 /// subcommand, no inherited stdio. The new process becomes its own session
 /// leader (`setsid`), so a parent shell exit does not propagate SIGHUP.
-#[cfg(unix)]
 fn spawn_detached() -> Result<()> {
     let exe = std::env::current_exe().context("locating current exe")?;
     let log_path = open_daemon_log()?;
@@ -166,13 +158,6 @@ fn spawn_detached() -> Result<()> {
     }
     cmd.spawn().context("spawning daemon")?;
     Ok(())
-}
-
-#[cfg(not(unix))]
-fn spawn_detached() -> Result<()> {
-    Err(anyhow::anyhow!(
-        "daemon spawn requires Unix; Windows is not supported in v0.4.0"
-    ))
 }
 
 fn open_daemon_log() -> Result<PathBuf> {

@@ -458,7 +458,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn mv_linked_project_relocates_symlink_and_preserves_target() {
         let env = TestEnv::new();

@@ -5,13 +5,9 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 
-#[cfg(unix)]
 use nix::errno::Errno;
-#[cfg(unix)]
 use nix::fcntl::{OFlag, open, openat};
-#[cfg(unix)]
 use nix::sys::stat::Mode;
-#[cfg(unix)]
 use std::os::fd::AsFd;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -362,7 +358,6 @@ fn map_descendant_read_error(error: DescendantError) -> DescendantReadError {
     }
 }
 
-#[cfg(unix)]
 fn open_resolved_descendant(root: &Path, resolved: &Path) -> Result<File, DescendantReadError> {
     let canonical_root = fs::canonicalize(root).map_err(|_| DescendantReadError::Unreadable)?;
     let relative = resolved
@@ -408,7 +403,6 @@ fn open_resolved_descendant(root: &Path, resolved: &Path) -> Result<File, Descen
     Ok(File::from(file))
 }
 
-#[cfg(unix)]
 fn map_open_error(error: Errno) -> DescendantReadError {
     match error {
         Errno::ENOENT => DescendantReadError::Missing,
@@ -416,23 +410,6 @@ fn map_open_error(error: Errno) -> DescendantReadError {
         Errno::EISDIR | Errno::ENOTDIR => DescendantReadError::NotFile,
         _ => DescendantReadError::Unreadable,
     }
-}
-
-#[cfg(not(unix))]
-fn open_resolved_descendant(root: &Path, resolved: &Path) -> Result<File, DescendantReadError> {
-    let file = File::open(resolved).map_err(|error| {
-        if error.kind() == io::ErrorKind::NotFound {
-            DescendantReadError::Missing
-        } else {
-            DescendantReadError::Unreadable
-        }
-    })?;
-    let rechecked = resolve_existing_path(root, resolved, ExpectedPathKind::File)
-        .map_err(map_descendant_read_error)?;
-    if rechecked != resolved {
-        return Err(DescendantReadError::EscapesRoot);
-    }
-    Ok(file)
 }
 
 fn check_nearest_existing_ancestor(
@@ -507,7 +484,6 @@ mod tests {
         assert_eq!(missing.diagnostic.unwrap().code, "project.missing");
     }
 
-    #[cfg(unix)]
     #[test]
     fn managed_project_rejects_unexpected_symlink() {
         use std::os::unix::fs::symlink;
@@ -523,7 +499,6 @@ mod tests {
         assert_eq!(resolution.diagnostic.unwrap().code, "link.unexpected");
     }
 
-    #[cfg(unix)]
     #[test]
     fn linked_project_requires_exact_recorded_canonical_target() {
         use std::os::unix::fs::symlink;
@@ -558,7 +533,6 @@ mod tests {
         assert_eq!(drifted.diagnostic.unwrap().code, "link.drift");
     }
 
-    #[cfg(unix)]
     #[test]
     fn linked_project_rejects_broken_and_replaced_links() {
         use std::os::unix::fs::symlink;
@@ -585,7 +559,6 @@ mod tests {
         assert_eq!(replaced.diagnostic.unwrap().code, "link.replaced");
     }
 
-    #[cfg(unix)]
     #[test]
     fn descendant_symlink_escape_is_rejected_even_when_leaf_is_missing() {
         use std::os::unix::fs::symlink;
@@ -644,7 +617,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn bounded_descendant_read_allows_safe_symlinks_and_rejects_escapes() {
         use std::os::unix::fs::symlink;

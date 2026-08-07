@@ -61,25 +61,13 @@ pub fn run(positional: Vec<String>, command: Vec<String>) -> Result<()> {
     let services_map = services.unwrap();
     let target_service = first_service_token(&positional, services_map);
 
-    #[cfg(unix)]
-    {
-        crate::commands::orchestrator::start(
-            &workspace,
-            &project,
-            &project_dir,
-            proj_config.as_ref().unwrap(),
-            target_service.as_deref(),
-        )
-    }
-
-    #[cfg(not(unix))]
-    {
-        let _ = (workspace, project, project_dir, target_service);
-        Err(anyhow!(
-            "Orchestrator mode requires Unix (macOS/Linux) in v0.4.0. \
-             Use `pm run -- <command>` for stateless mode on this platform."
-        ))
-    }
+    crate::commands::orchestrator::start(
+        &workspace,
+        &project,
+        &project_dir,
+        proj_config.as_ref().unwrap(),
+        target_service.as_deref(),
+    )
 }
 
 // ── Legacy v0.3.0 mode ──
@@ -99,7 +87,6 @@ fn run_legacy(project_name: Option<String>, command: Vec<String>) -> Result<()> 
         .spawn()?;
 
     let pid = child.id();
-    #[cfg(unix)]
     let _sigint_guard = ignore_parent_sigint();
     let program = std::path::Path::new(&command[0])
         .file_name()
@@ -126,10 +113,8 @@ fn run_legacy(project_name: Option<String>, command: Vec<String>) -> Result<()> 
     std::process::exit(status.code().unwrap_or(1));
 }
 
-#[cfg(unix)]
 struct ParentSigintGuard(nix::sys::signal::SigAction);
 
-#[cfg(unix)]
 fn ignore_parent_sigint() -> Option<ParentSigintGuard> {
     use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
 
@@ -143,7 +128,6 @@ fn ignore_parent_sigint() -> Option<ParentSigintGuard> {
         .map(ParentSigintGuard)
 }
 
-#[cfg(unix)]
 impl Drop for ParentSigintGuard {
     fn drop(&mut self) {
         use nix::sys::signal::{Signal, sigaction};
