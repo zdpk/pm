@@ -135,7 +135,7 @@ const DASHBOARD_ASSETS: &[DashboardAsset] = &[
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum AppStatus {
+pub(super) enum AppStatus {
     Running,
     RouteMissing,
     RouteMismatch,
@@ -149,7 +149,7 @@ enum AppStatus {
 /// detailed routing signal; this answers only "is it up, down, or untouched".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum AppLifecycle {
+pub(super) enum AppLifecycle {
     Running,
     Stopped,
     NeverStarted,
@@ -157,7 +157,7 @@ enum AppLifecycle {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum ProcessMode {
+pub(super) enum ProcessMode {
     Background,
     Foreground,
 }
@@ -172,7 +172,7 @@ impl ProcessMode {
 }
 
 impl AppStatus {
-    fn is_process_running(self) -> bool {
+    pub(super) fn is_process_running(self) -> bool {
         !matches!(self, Self::Stale | Self::NotStarted)
     }
 
@@ -200,28 +200,28 @@ impl AppStatus {
 /// mode. Those are omitted rather than defaulted, so a consumer never has to
 /// decide whether `pid: 0` means "unknown" or "init".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-struct DashboardApp {
-    workspace: String,
-    project: String,
-    service: String,
-    kind: Option<PortKind>,
+pub(super) struct DashboardApp {
+    pub(super) workspace: String,
+    pub(super) project: String,
+    pub(super) service: String,
+    pub(super) kind: Option<PortKind>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    mode: Option<ProcessMode>,
+    pub(super) mode: Option<ProcessMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pid: Option<u32>,
-    upstream_port: Option<u16>,
+    pub(super) pid: Option<u32>,
+    pub(super) upstream_port: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    started_at: Option<String>,
-    url: Option<String>,
-    tailnet_urls: Vec<String>,
-    status: AppStatus,
-    state: AppLifecycle,
+    pub(super) started_at: Option<String>,
+    pub(super) url: Option<String>,
+    pub(super) tailnet_urls: Vec<String>,
+    pub(super) status: AppStatus,
+    pub(super) state: AppLifecycle,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
-struct DashboardSnapshot {
+pub(super) struct DashboardSnapshot {
     schema_version: u8,
-    apps: Vec<DashboardApp>,
+    pub(super) apps: Vec<DashboardApp>,
     background_count: usize,
     foreground_count: usize,
     attention_count: usize,
@@ -229,7 +229,7 @@ struct DashboardSnapshot {
     /// carries only tracked processes. A partial answer beats an error page on
     /// a surface whose whole purpose is telling you what is running.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    degraded: bool,
+    pub(super) degraded: bool,
 }
 
 impl Default for DashboardSnapshot {
@@ -293,9 +293,14 @@ pub(super) async fn response(
         return method_not_allowed(method);
     }
 
-    let services = match services::load() {
-        Ok(data) => data,
-        Err(error) => {
+    let routes = routes.clone();
+    let snapshot = match tokio::task::spawn_blocking(move || {
+        collect_snapshot(&routes, proxy_port, "pm-daemon")
+    })
+    .await
+    {
+        Ok(Ok(snapshot)) => snapshot,
+        Ok(Err(error)) => {
             eprintln!("pm-daemon: dashboard services load error: {error}");
             return plain_response(
                 method,
@@ -304,14 +309,42 @@ pub(super) async fn response(
                 None,
             );
         }
+        Err(error) => {
+            eprintln!("pm-daemon: dashboard snapshot task failed: {error}");
+            return plain_response(
+                method,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not load the PM service registry",
+                None,
+            );
+        }
     };
+    dashboard_api_response(method, &snapshot)
+}
+
+/// Loads every registry the process view joins and builds the snapshot.
+///
+/// Blocking, and shared by the two surfaces that project the same view: the
+/// daemon serves it as `/api/dashboard`, `pm proxy list` prints it. Reading
+/// the files directly is what lets the CLI answer while the daemon is down.
+///
+/// `services.json` is the only input whose failure is fatal — it is where
+/// liveness comes from. Every other read degrades, because a partial answer is
+/// worth more than none on a surface whose whole job is saying what is running.
+/// `log_prefix` tags those degradation warnings for whichever surface is asking.
+pub(super) fn collect_snapshot(
+    routes: &RoutesData,
+    proxy_port: u16,
+    log_prefix: &str,
+) -> anyhow::Result<DashboardSnapshot> {
+    let services = services::load().context("loading the PM service registry")?;
     // `ports.json` is now the declaration source, not just a classifier, so a
     // failure to read it costs the never-started entries. Report that rather
     // than silently serving a shorter list.
     let (ports, ports_degraded) = match load_ports_read_only() {
         Ok(data) => (data, false),
         Err(error) => {
-            eprintln!("pm-daemon: dashboard ports load error: {error}");
+            eprintln!("{log_prefix}: dashboard ports load error: {error}");
             (PortsData::default(), true)
         }
     };
@@ -327,7 +360,7 @@ pub(super) async fn response(
                 .collect::<HashSet<String>>(),
         ),
         Err(error) => {
-            eprintln!("pm-daemon: dashboard manifest load error: {error}");
+            eprintln!("{log_prefix}: dashboard manifest load error: {error}");
             None
         }
     };
@@ -335,15 +368,13 @@ pub(super) async fn response(
     let foreground = match foreground_processes::load() {
         Ok(data) => data,
         Err(error) => {
-            eprintln!("pm-daemon: dashboard foreground process load error: {error}");
+            eprintln!("{log_prefix}: dashboard foreground process load error: {error}");
             ForegroundProcessesData::default()
         }
     };
-    let tailnet_links = tokio::task::spawn_blocking(discover_tailnet_links)
-        .await
-        .unwrap_or_default();
+    let tailnet_links = discover_tailnet_links();
 
-    let snapshot = build_snapshot_with_extras(
+    Ok(build_snapshot_with_extras(
         DashboardSources {
             routes,
             services: &services,
@@ -356,10 +387,8 @@ pub(super) async fn response(
         proxy_port,
         services::pid_alive,
         foreground_processes::is_running,
-    );
-    dashboard_api_response(method, &snapshot)
+    ))
 }
-
 
 fn dashboard_asset(path: &str) -> Option<DashboardAsset> {
     DASHBOARD_ASSETS

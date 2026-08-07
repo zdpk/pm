@@ -290,6 +290,14 @@ pub enum ProxyCommand {
     /// Show daemon status (PID, uptime, route count)
     Status,
 
+    /// List the apps PM routes, with their live state and URLs
+    #[command(visible_alias = "ls")]
+    List {
+        /// Include services that are declared but not running
+        #[arg(short, long)]
+        all: bool,
+    },
+
     /// Start the daemon explicitly (auto-spawned by `pm run` otherwise)
     Start {
         /// Run in foreground for debugging

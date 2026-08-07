@@ -405,6 +405,8 @@ pm stop front                 # one service
 
 # Daemon
 pm proxy status
+pm proxy list                 # apps that are running, with their URLs
+pm proxy list --all           # also stopped and never-started services
 pm proxy stop
 pm proxy start --foreground   # debug
 
@@ -467,6 +469,26 @@ dashboard reads its current loopback proxy mappings and shows matching Tailnet
 addresses on frontend cards. The page refreshes every five seconds while idle,
 defers refresh while an interactive control has focus, and exposes a pause
 control for longer inspection.
+
+`pm proxy list` prints the same view in the terminal. It reads the state files
+directly instead of asking the daemon, so it still answers while the daemon is
+down — it says so rather than printing URLs that cannot connect. Only running
+apps are listed by default; `--all` (`-a`) adds services that are stopped or
+have never been started:
+
+```text
+$ pm proxy list --all
+
+  APP                            KIND      PID   PORT   STATUS         URL
+  personal/blog/back             backend   —     29202  stopped        —
+  personal/blog/front            frontend  9950  17790  running        https://my-machine.example.ts.net/
+  personal/paper/back            backend   —     28581  never started  —
+
+  1 running · 1 stopped · 1 never started
+```
+
+A stopped service reports no PID even though its stale record still holds one,
+because PIDs are reused and the number would no longer identify that service.
 
 PM always binds the dashboard to loopback. To put a trusted Tailnet reverse
 proxy in front of it, allow the machine's exact MagicDNS hostname and expose the

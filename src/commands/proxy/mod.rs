@@ -11,15 +11,11 @@
 //!
 //! [`design.md`]: ../../../openspec/changes/local-dev-orchestrator/design.md
 
-#[cfg(unix)]
 pub mod control;
-#[cfg(unix)]
 pub mod daemon;
-#[cfg(unix)]
 mod dashboard;
-#[cfg(unix)]
 mod dashboard_projects;
-#[cfg(unix)]
+mod list;
 mod reverse;
 
 use crate::cli::ProxyCommand;
@@ -33,10 +29,10 @@ pub fn dashboard_url(proxy_port: u16) -> String {
     }
 }
 
-#[cfg(unix)]
 pub fn run(cmd: ProxyCommand) -> Result<()> {
     match cmd {
         ProxyCommand::Status => control::cmd_status(),
+        ProxyCommand::List { all } => list::cmd_list(all),
         ProxyCommand::Start { foreground } => {
             if foreground {
                 daemon::run_foreground()
@@ -48,7 +44,6 @@ pub fn run(cmd: ProxyCommand) -> Result<()> {
     }
 }
 
-#[cfg(unix)]
 pub fn run_daemon(foreground: bool) -> Result<()> {
     if foreground {
         daemon::run_foreground()
@@ -60,21 +55,4 @@ pub fn run_daemon(foreground: bool) -> Result<()> {
         // once we are running.
         daemon::run_foreground()
     }
-}
-
-// ── Windows / non-Unix stubs ──
-
-#[cfg(not(unix))]
-pub fn run(_cmd: ProxyCommand) -> Result<()> {
-    Err(anyhow::anyhow!(
-        "pm proxy / orchestrator daemon is Unix-only in v0.4.0 (macOS/Linux). \
-         Windows support is planned for a future release."
-    ))
-}
-
-#[cfg(not(unix))]
-pub fn run_daemon(_foreground: bool) -> Result<()> {
-    Err(anyhow::anyhow!(
-        "The orchestrator daemon is Unix-only in v0.4.0."
-    ))
 }
