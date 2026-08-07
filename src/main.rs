@@ -1,6 +1,7 @@
 mod cli;
 mod commands;
 mod config;
+mod config_migration;
 mod error;
 mod foreground_processes;
 mod git;
@@ -26,7 +27,16 @@ use cli::{Cli, Commands};
 
 fn main() -> Result<()> {
     match Cli::try_parse() {
-        Ok(cli) => dispatch(cli),
+        Ok(cli) => {
+            // Before anything reads state, so no command sees an empty
+            // configuration directory that is about to be filled by the move.
+            match config_migration::migrate_legacy_config_dir() {
+                Ok(Some(migration)) => config_migration::report(&migration),
+                Ok(None) => {}
+                Err(error) => return Err(error),
+            }
+            dispatch(cli)
+        }
         Err(err) => {
             if err.kind() == ErrorKind::InvalidSubcommand {
                 let args: Vec<String> = std::env::args().collect();

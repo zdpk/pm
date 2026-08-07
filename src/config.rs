@@ -10,15 +10,47 @@ use std::path::{Path, PathBuf};
 pub const MANIFEST_VERSION: u32 = 4;
 
 /// Get config directory path
-/// - pmd binary: ~/.config/pm-dev/
-/// - pm binary: ~/.config/pm/
-/// - Override: PM_CONFIG_DIR environment variable
+/// - pmd binary: `~/.config/pm-dev/`
+/// - pm binary: `~/.config/pm/`
+/// - Override: `PM_CONFIG_DIR` environment variable
+///
+/// The location is the same on every supported platform, and PM supports only
+/// Unix. macOS deliberately does not follow `~/Library/Application Support`:
+/// that is Apple's convention for GUI application bundles, while PM is a
+/// developer CLI whose configuration belongs beside `git`, `gh`, and `nvim` in
+/// a directory that syncs with the rest of a dotfiles setup. Every spec and
+/// document in this repository already names `~/.config/pm`.
 pub fn config_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("PM_CONFIG_DIR") {
         return expand_path(&dir);
     }
 
-    let base = dirs::config_dir().expect("Could not determine config directory");
+    let home = dirs::home_dir().expect("Could not determine home directory");
+    resolve_config_dir(
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .as_deref(),
+        &home,
+        config_dir_name(),
+    )
+}
+
+/// Pure resolution, so the precedence can be tested without mutating the
+/// process environment that every other test shares.
+fn resolve_config_dir(xdg_config_home: Option<&Path>, home: &Path, name: &str) -> PathBuf {
+    // The XDG base directory specification requires a relative
+    // `XDG_CONFIG_HOME` to be ignored, not resolved against the current
+    // directory — that would make PM's state depend on where it was invoked.
+    let base = xdg_config_home
+        .filter(|path| path.is_absolute())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| home.join(".config"));
+    base.join(name)
+}
+
+/// `pmd` is the development build and keeps a separate configuration so it can
+/// be exercised without disturbing the real one.
+fn config_dir_name() -> &'static str {
     let is_dev = std::env::args()
         .next()
         .map(|arg| {
@@ -29,11 +61,18 @@ pub fn config_dir() -> PathBuf {
         })
         .unwrap_or(false);
 
-    if is_dev {
-        base.join("pm-dev")
-    } else {
-        base.join("pm")
-    }
+    if is_dev { "pm-dev" } else { "pm" }
+}
+
+/// Where the configuration lived before PM standardized on XDG: whatever
+/// `dirs::config_dir()` chose for the platform. On Linux that already resolves
+/// to the current location, so the migration keyed on this is inherently a
+/// no-op there; on macOS it is `~/Library/Application Support/pm`.
+///
+/// Returns `None` when the platform directory cannot be determined, which is
+/// indistinguishable from having nothing to migrate.
+pub fn legacy_config_dir() -> Option<PathBuf> {
+    dirs::config_dir().map(|base| base.join(config_dir_name()))
 }
 
 pub fn config_path() -> PathBuf {
@@ -350,6 +389,50 @@ pub fn save_all(config: &Config, manifest: &Manifest) -> Result<()> {
 mod tests {
     use super::*;
     use crate::test_support::TestEnv;
+
+    #[test]
+    fn config_dir_defaults_to_xdg_under_the_home_directory() {
+        assert_eq!(
+            resolve_config_dir(None, Path::new("/home/x"), "pm"),
+            PathBuf::from("/home/x/.config/pm")
+        );
+    }
+
+    /// macOS must resolve to the same place as Linux. The whole point of the
+    /// move is that `~/Library/Application Support` is not PM's location on any
+    /// platform, so the resolver has no platform branch to test around.
+    #[test]
+    fn config_dir_has_no_platform_specific_branch() {
+        let resolved = resolve_config_dir(None, Path::new("/Users/x"), "pm");
+        assert_eq!(resolved, PathBuf::from("/Users/x/.config/pm"));
+        assert!(!resolved.to_string_lossy().contains("Application Support"));
+    }
+
+    #[test]
+    fn config_dir_honors_an_absolute_xdg_config_home() {
+        assert_eq!(
+            resolve_config_dir(Some(Path::new("/elsewhere")), Path::new("/home/x"), "pm"),
+            PathBuf::from("/elsewhere/pm")
+        );
+    }
+
+    /// The XDG specification says a relative `XDG_CONFIG_HOME` must be ignored.
+    /// Honouring it would make PM's state depend on the current directory.
+    #[test]
+    fn config_dir_ignores_a_relative_xdg_config_home() {
+        assert_eq!(
+            resolve_config_dir(Some(Path::new("relative/path")), Path::new("/home/x"), "pm"),
+            PathBuf::from("/home/x/.config/pm")
+        );
+    }
+
+    #[test]
+    fn dev_binary_resolves_to_a_separate_directory() {
+        assert_eq!(
+            resolve_config_dir(None, Path::new("/home/x"), "pm-dev"),
+            PathBuf::from("/home/x/.config/pm-dev")
+        );
+    }
 
     #[test]
     fn load_manifest_read_only_does_not_create_a_missing_manifest() {

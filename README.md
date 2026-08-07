@@ -849,24 +849,39 @@ pm check
 
 ## Configuration
 
-Configuration is stored in:
-
-- **macOS**: `~/Library/Application Support/pm/`
-- **Linux**: `~/.config/pm/`
-- **Windows**: `%APPDATA%\\pm\\`
+Configuration is stored in `~/.config/pm/`, honouring `XDG_CONFIG_HOME`. macOS
+uses the same path as Linux: `~/Library/Application Support` is Apple's
+convention for GUI application bundles, and PM is a developer CLI whose
+configuration belongs beside the rest of your dotfiles. PM supports Unix only.
 
 ### Environment Variables
 
 | Variable | Description |
 |----------|-------------|
 | `PM_CONFIG_DIR` | Override config directory |
+| `XDG_CONFIG_HOME` | Base directory for `pm/`; ignored when relative, per the XDG spec |
 
 ### Binary-based Config Separation
 
 | Binary | Config Directory | Purpose |
 |--------|------------------|---------|
-| `pm` | Default location | Production |
-| `pmd` | `pm-dev/` subdirectory | Development/Testing |
+| `pm` | `~/.config/pm/` | Production |
+| `pmd` | `~/.config/pm-dev/` | Development/Testing |
+
+### Migrating from the pre-XDG location
+
+Earlier macOS builds stored everything in `~/Library/Application Support/pm/`.
+The first run of a current build moves that directory to `~/.config/pm/` and
+says so. It also rewrites the absolute paths recorded inside it — the per-service
+log paths in `services.json` and `config_repo.cache_dir` — so `pm logs` keeps
+working for services that are already running, and it stops the daemon first so
+it is not reading a directory that moves underneath it. The daemon restarts on
+the next `pm run`.
+
+The move happens only when `~/.config/pm/` does not yet exist and the old
+directory does. If both exist, PM leaves them alone rather than guessing which
+is authoritative; merge them by hand. Setting `PM_CONFIG_DIR` skips the
+migration entirely.
 
 ## v4 Compatibility
 

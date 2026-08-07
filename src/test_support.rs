@@ -19,6 +19,16 @@ use tempfile::TempDir;
 
 static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
+/// Serializes any test that mutates a process-global environment variable.
+/// [`TestEnv`] takes the same lock, so a test holding this one cannot have
+/// `PM_CONFIG_DIR` changed underneath it by a command test running in parallel.
+pub fn lock_env() -> MutexGuard<'static, ()> {
+    let lock = ENV_LOCK.get_or_init(|| Mutex::new(()));
+    // Recover from a poisoned lock — a panicking test still released the env
+    // through its own guard's drop.
+    lock.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub struct TestEnv {
     _tempdir: TempDir,
     #[allow(dead_code)]
@@ -30,10 +40,7 @@ pub struct TestEnv {
 impl TestEnv {
     /// Build a fresh isolated PM config with a default v4 manifest.
     pub fn new() -> Self {
-        let lock = ENV_LOCK.get_or_init(|| Mutex::new(()));
-        // Recover from a poisoned lock — a previous panicking test still
-        // dropped its TestEnv so the env is in a known state.
-        let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = lock_env();
 
         let tempdir = tempfile::tempdir().expect("create tempdir");
         let config_dir = tempdir.path().join("config");
