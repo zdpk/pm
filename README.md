@@ -485,7 +485,10 @@ tailscale serve --bg --https=9443 http://127.0.0.1:7100
 ```
 
 Wildcard Tailnet hosts are not accepted; only exact configured hostnames are
-treated as dashboard requests.
+treated as dashboard requests. Unlike `routes.json`, `dashboard_hosts` is read
+once when the daemon starts, so run `pm proxy stop && pm proxy start` after
+editing it — otherwise the new hostname is still handled as an unknown app route
+and answers `No pm route for hostname '...'`.
 
 Rebuild or verify the embedded dashboard bundle with:
 
