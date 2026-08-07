@@ -13,13 +13,20 @@ release: dashboard-build
 	cargo build --release --bin pm
 	cargo build --release --bin pmd
 
-# Install to ~/.cargo/bin
-install-dev: dashboard-build
-	cargo install --path . --bin pmd --force
+# Where installed binaries go. cargo places them in $(PM_INSTALL_ROOT)/bin, so
+# the default is ~/.local/bin: it is on PATH out of the box on the platforms PM
+# supports, while ~/.cargo/bin is only there if the user's shell profile adds
+# it. Installing somewhere absent from PATH silently leaves the old binary in
+# charge. Override with `make install PM_INSTALL_ROOT=$$HOME/.cargo`.
+PM_INSTALL_ROOT ?= $(HOME)/.local
 
-# Install to ~/.cargo/bin
+# Install pmd to $(PM_INSTALL_ROOT)/bin
+install-dev: dashboard-build
+	cargo install --path . --bin pmd --force --root $(PM_INSTALL_ROOT)
+
+# Install pm to $(PM_INSTALL_ROOT)/bin
 install: dashboard-build
-	cargo install --path . --bin pm --force
+	cargo install --path . --bin pm --force --root $(PM_INSTALL_ROOT)
 
 # Install the bundled skills plugin into the active PM config directory
 install-skills-plugin:

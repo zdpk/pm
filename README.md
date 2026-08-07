@@ -44,14 +44,23 @@ same workspace layout with `pm sync`.
 ### From Source
 
 ```bash
-cargo install --path . --bin pm
+make install
 ```
+
+This installs to `~/.local/bin`, which is on `PATH` by default. Plain
+`cargo install --path . --bin pm` installs to `~/.cargo/bin` instead, which is
+on `PATH` only if your shell profile puts it there — if it does not, the install
+appears to succeed while the old binary stays in charge. Override the location
+with `make install PM_INSTALL_ROOT=$HOME/.cargo`.
 
 ### Development Version
 
 ```bash
-cargo install --path . --bin pmd
+make install-dev
 ```
+
+`pmd` is the same binary with a separate configuration directory
+(`~/.config/pm-dev`), so it can be exercised without touching real state.
 
 ### Bundled Skills Plugin
 
