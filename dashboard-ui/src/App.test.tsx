@@ -28,6 +28,23 @@ const RUNNING_FRONTEND: DashboardApp = {
   url: 'http://front.social-manager.personal.localhost:7100/',
   tailnet_urls: ['https://m5-air.tail4beb79.ts.net:14443/'],
   status: 'running',
+  state: 'running',
+}
+
+/** Declared in ports.json, never run: no PID, no start time, no mode. */
+const NEVER_STARTED_FRONTEND: DashboardApp = {
+  workspace: 'personal',
+  project: 'paper',
+  service: 'front',
+  kind: 'frontend',
+  mode: null,
+  pid: null,
+  upstream_port: 18801,
+  started_at: null,
+  url: null,
+  tailnet_urls: [],
+  status: 'not_started',
+  state: 'never_started',
 }
 
 function snapshot(
@@ -35,11 +52,14 @@ function snapshot(
   overrides: Partial<DashboardSnapshot> = {},
 ): DashboardSnapshot {
   return {
-    schema_version: 1,
+    schema_version: 2,
     apps,
     background_count: apps.filter((app) => app.mode === 'background').length,
     foreground_count: apps.filter((app) => app.mode === 'foreground').length,
-    attention_count: apps.filter((app) => app.status !== 'running').length,
+    attention_count: apps.filter(
+      (app) => app.status !== 'running' && app.status !== 'not_started',
+    ).length,
+    degraded: false,
     ...overrides,
   }
 }
@@ -92,8 +112,30 @@ describe('PM dashboard', () => {
       'http://front.social-manager.personal.localhost:7100/',
     )
     expect(within(cardLink).getByText('Running')).toBeVisible()
-    expect(within(cardLink).getByText('Background')).toBeVisible()
-    expect(within(cardLink).getByText('Open via Tailnet :14443')).toBeVisible()
+    // The card reports the upstream port the process actually listens on, not
+    // the published port of whichever route won — that is what lines the card
+    // up with the Port column of the process table below it.
+    expect(within(cardLink).getByText(':17790')).toBeVisible()
+    expect(cardLink).toHaveAttribute('title', 'Open via Tailnet')
+  })
+
+  it('reduces the frontend card to identity, status and port', async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(snapshot([RUNNING_FRONTEND])))
+
+    render(<App />)
+
+    const cardLink = await screen.findByRole('link', {
+      name: 'Open Social Manager via Tailnet',
+    })
+    // The description, the Port/PID/Started strip, the mode badge and the
+    // footer restating the target all left the card; the table keeps the rest.
+    expect(
+      within(cardLink).queryByText(/Multi-brand publishing operations/),
+    ).toBeNull()
+    expect(within(cardLink).queryByText('PID')).toBeNull()
+    expect(within(cardLink).queryByText('Started')).toBeNull()
+    expect(within(cardLink).queryByText('Background')).toBeNull()
+    expect(within(cardLink).queryByText(/Open via Tailnet/)).toBeNull()
   })
 
   it('retains the six curated frontend presentations', () => {
@@ -175,6 +217,7 @@ describe('PM dashboard', () => {
       project: 'i-learn',
       pid: 18841,
       status: 'stale' as const,
+      state: 'stopped' as const,
     }
     vi.mocked(fetch).mockResolvedValue(jsonResponse(snapshot([stopped])))
 
@@ -185,7 +228,63 @@ describe('PM dashboard', () => {
     })
     expect(card.closest('a')).toBeNull()
     expect(within(card).getByText('Stopped')).toBeVisible()
-    expect(within(card).getByText('Route unavailable')).toBeVisible()
+    // is-unavailable is what makes the missing click target visible; without it
+    // the card is a live card that silently swallows the click.
+    expect(card).toHaveClass('is-unavailable')
+  })
+
+  it('renders a declared service that never ran, apart from a stopped one', async () => {
+    const stopped = {
+      ...RUNNING_FRONTEND,
+      project: 'i-learn',
+      pid: 18841,
+      status: 'stale' as const,
+      state: 'stopped' as const,
+    }
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(snapshot([stopped, NEVER_STARTED_FRONTEND])),
+    )
+
+    render(<App />)
+
+    const neverStarted = await screen.findByRole('article', {
+      name: 'paper is unavailable',
+    })
+    expect(neverStarted.closest('a')).toBeNull()
+    // Wording, not tone, is what separates the two non-running states.
+    expect(within(neverStarted).getByText('Not started')).toBeVisible()
+    expect(within(neverStarted).getByText(':18801')).toBeVisible()
+
+    const stoppedCard = screen.getByRole('article', {
+      name: 'i-learn is unavailable',
+    })
+    expect(within(stoppedCard).getByText('Stopped')).toBeVisible()
+  })
+
+  it('does not count a never-started service as needing attention', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(snapshot([RUNNING_FRONTEND, NEVER_STARTED_FRONTEND])),
+    )
+
+    render(<App />)
+
+    await screen.findByRole('article', { name: 'paper is unavailable' })
+    const attention = screen.getByText('need attention').closest('div')
+    expect(attention).toHaveTextContent('0')
+  })
+
+  it('says so when port allocations could not be read', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(snapshot([RUNNING_FRONTEND], { degraded: true })),
+    )
+
+    render(<App />)
+
+    expect(
+      await screen.findByText(
+        /Port allocations could not be read, so only running processes are listed\./,
+      ),
+    ).toBeVisible()
   })
 
   it('shows a route warning separately from the running state', async () => {
@@ -206,7 +305,6 @@ describe('PM dashboard', () => {
     })
     expect(within(card).getByText('Running')).toBeVisible()
     expect(within(card).getByText('Route missing')).toBeVisible()
-    expect(within(card).getByText('Background')).toBeVisible()
   })
 
   it('pauses automatic updates and supports a manual refresh', async () => {

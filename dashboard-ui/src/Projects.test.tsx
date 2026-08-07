@@ -419,7 +419,7 @@ describe('Projects dashboard', () => {
 
   it('switches between Projects and Processes without mixing their APIs', async () => {
     const processSnapshot = {
-      schema_version: 1,
+      schema_version: 2,
       apps: [],
       background_count: 0,
       foreground_count: 0,

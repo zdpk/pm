@@ -216,7 +216,7 @@ const C03: Board = {
   desc:
     "프로세스 상태는 두 축이 겹쳐 있습니다 — 살아 있는가(running/stale)와 라우트가 맞는가(route_missing/route_mismatch). 배지 하나에 접으면 '실행 중이지만 라우트가 없음'을 말할 수 없으므로 두 개를 나란히 둡니다. 모드(background/foreground)는 상태가 아니라 분류이므로 색을 갖지 않습니다.",
   body: `
-    ${cap("card — 배지, 오른쪽 정렬 랩")}
+    ${cap("모바일 프로세스 리스트 — 배지, 오른쪽 정렬 랩")}
     <div class="doc-col">
       <div class="pm-app__tags" style="max-width:none;justify-content:flex-start">
         <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
@@ -244,7 +244,7 @@ const C03: Board = {
       </table>
     </div>`,
   notes: [
-    "카드에서는 <code>.as-badge</code>, 표에서는 <code>.as-status</code>를 씁니다. 표의 행 높이는 20px 남짓이고 배지의 테두리와 패딩이 그 안에서 격자를 만들기 때문입니다. 같은 의미, 다른 밀도.",
+    "밀도가 어휘를 고릅니다. 표의 행 높이는 20px 남짓이고 배지의 테두리와 패딩이 그 안에서 격자를 만들기 때문에 <code>.as-status</code>를 씁니다 — 엔트런스 카드도 상태 한 줄로 줄면서 같은 이유로 <code>.as-status</code>가 됐습니다(C-04). 배지가 남은 자리는 세로 여백이 넉넉한 모바일 프로세스 리스트뿐입니다. 같은 의미, 다른 밀도.",
     "Stopped은 색을 갖지 않습니다. 멈춤은 실패가 아니라 상태이고, 실제로 문제인 것 — 라우트 불일치 — 이 색을 독점해야 눈에 띕니다.",
     "포트가 없는 프로세스는 <code>—</code>입니다. 빈 칸으로 두면 데이터가 없는 것인지 값이 0인 것인지 구분되지 않습니다.",
   ],
@@ -264,59 +264,46 @@ const C04: Board = {
   body: `
     ${cap("default · unavailable · no artwork")}
     <div style="display:grid;gap:var(--as-sp-3)">
-      <a class="pm-app" href="#" style="grid-template-columns:minmax(0,0.45fr) minmax(0,1fr)">
-        <div class="pm-app__media" style="border-bottom:0;border-right:1px solid var(--as-rule)">
+      <a class="pm-app" href="#" title="Open via Tailnet" style="grid-template-columns:minmax(0,0.45fr) minmax(0,1fr)">
+        <div class="pm-app__media" style="aspect-ratio:3/4;border-bottom:0;border-right:1px solid var(--as-rule)">
           <img src="../assets/korion-studio.jpg" alt="" width="640" height="480">
         </div>
         <div class="pm-app__body">
           <div class="pm-app__head">
-            <div>
+            <div style="min-width:0">
               <span class="pm-app__path">prod / korion / studio</span>
               <h3 class="pm-app__title">Korion Studio</h3>
             </div>
-            <div class="pm-app__tags">
-              <span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>
-              <span class="as-badge">Background</span>
-            </div>
+            ${icon("arrow-up-right", 15, "pm-app__go")}
           </div>
-          <p class="pm-app__desc">A private content studio for characters, word art, storybooks and social publishing.</p>
-          <dl class="pm-facts">
-            <div><dt>Port</dt><dd>14311</dd></div>
-            <div><dt>PID</dt><dd>48213</dd></div>
-            <div><dt>Started</dt><dd>Aug 2, 09:14</dd></div>
-          </dl>
-          <div class="pm-app__foot"><span class="pm-app__open">Open via Tailnet :14311 ${icon("arrow-up-right", 13)}</span></div>
+          <div class="pm-app__status">
+            <span class="as-status as-status--ok">Running</span>
+            <span class="pm-app__port">:14311</span>
+          </div>
         </div>
       </a>
       <article class="pm-app is-unavailable" style="grid-template-columns:minmax(0,0.45fr) minmax(0,1fr)">
-        <div class="pm-app__media" style="border-bottom:0;border-right:1px solid var(--as-rule)">
+        <div class="pm-app__media" style="aspect-ratio:3/4;border-bottom:0;border-right:1px solid var(--as-rule)">
           <div class="pm-app__placeholder">${icon("box", 24)}<span>ledger</span></div>
         </div>
         <div class="pm-app__body">
           <div class="pm-app__head">
-            <div>
+            <div style="min-width:0">
               <span class="pm-app__path">personal / ledger / front</span>
               <h3 class="pm-app__title">ledger</h3>
             </div>
-            <div class="pm-app__tags">
-              <span class="as-badge">Stopped</span>
-              <span class="as-badge">Foreground</span>
-            </div>
           </div>
-          <p class="pm-app__desc">A frontend application managed by PM.</p>
-          <dl class="pm-facts">
-            <div><dt>Port</dt><dd>—</dd></div>
-            <div><dt>PID</dt><dd>46118</dd></div>
-            <div><dt>Started</dt><dd>—</dd></div>
-          </dl>
-          <div class="pm-app__foot"><span class="as-muted">Route unavailable</span></div>
+          <div class="pm-app__status">
+            <span class="as-status">Stopped</span>
+          </div>
         </div>
       </article>
     </div>`,
   notes: [
     "라우트가 없는 카드는 <code>&lt;a&gt;</code>가 아니라 <code>&lt;article&gt;</code>입니다. 아무 데도 가지 않는 링크는 만들지 않습니다 — 투명도만 낮추고 클릭 가능한 척하게 두면 접근성 트리에서 거짓말이 됩니다.",
+    "다만 <em>보이지 않는</em> 비활성은 클릭을 삼키는 버그와 구분되지 않습니다. <code>.is-unavailable</code>은 스크린샷을 회색으로 빼고(프레임에서 가장 큰 신호) 테두리를 dashed로 바꿉니다 — <code>.as-badge--tentative</code>가 이미 쓰는 어휘라 새 색을 쓰지 않습니다. 화살표도 사라집니다: 갈 곳이 없으므로.",
+    "카드가 나르는 사실은 셋뿐입니다 — 무엇인가(스크린샷·이름·경로), 살아 있는가(status), 어느 포트인가. 설명·PID·시작시각은 런처가 아니라 프로세스 표의 사실이고, 표는 바로 아래에 있습니다.",
     "등록된 아트워크가 없으면 아이콘과 이름으로 대체하되, 자리는 그대로 미디어 면 위에 둡니다. 카드 높이가 종류별로 달라지지 않습니다.",
-    "Port · PID · Started 세 값은 전부 셀 수 있는 것이므로 스트립 전체가 mono입니다.",
   ],
 };
 

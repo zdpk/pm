@@ -1,4 +1,4 @@
-export const DASHBOARD_SCHEMA_VERSION = 1 as const
+export const DASHBOARD_SCHEMA_VERSION = 2 as const
 
 export type ProcessKind =
   | 'frontend'
@@ -15,19 +15,29 @@ export type ProcessStatus =
   | 'route_missing'
   | 'route_mismatch'
   | 'stale'
+  | 'not_started'
 
+/** Coarse lifecycle. `status` stays the detailed routing signal. */
+export type ProcessLifecycle = 'running' | 'stopped' | 'never_started'
+
+/**
+ * A declared service that has never run has no PID, start time, or mode. Those
+ * are optional rather than defaulted so a missing value cannot be mistaken for
+ * a real one.
+ */
 export interface DashboardApp {
   workspace: string
   project: string
   service: string
   kind: ProcessKind
-  mode: ProcessMode
-  pid: number
+  mode: ProcessMode | null
+  pid: number | null
   upstream_port: number | null
-  started_at: string
+  started_at: string | null
   url: string | null
   tailnet_urls: string[]
   status: ProcessStatus
+  state: ProcessLifecycle
 }
 
 export interface DashboardSnapshot {
@@ -36,6 +46,8 @@ export interface DashboardSnapshot {
   background_count: number
   foreground_count: number
   attention_count: number
+  /** The declaration source could not be read, so declared-only services are missing. */
+  degraded: boolean
 }
 
 export interface FrontendPresentation {
@@ -62,7 +74,9 @@ const PROCESS_STATUSES = new Set([
   'route_missing',
   'route_mismatch',
   'stale',
+  'not_started',
 ])
+const PROCESS_LIFECYCLES = new Set(['running', 'stopped', 'never_started'])
 
 const FRONTEND_PRESENTATIONS = new Map<string, Omit<FrontendPresentation, 'displayName'>>([
   [
@@ -145,25 +159,32 @@ function parseApp(value: unknown, index: number): DashboardApp {
     url,
     tailnet_urls: tailnetUrls,
     status,
+    state,
   } = value
+
+  // The runtime trio is omitted, not nulled, when a service has never run.
+  const modeAbsent = mode === undefined || mode === null
+  const pidAbsent = pid === undefined || pid === null
+  const startedAtAbsent = startedAt === undefined || startedAt === null
 
   if (
     typeof workspace !== 'string' ||
     typeof project !== 'string' ||
     typeof service !== 'string' ||
     (kind !== null && (typeof kind !== 'string' || !PROCESS_KINDS.has(kind))) ||
-    typeof mode !== 'string' ||
-    !PROCESS_MODES.has(mode) ||
-    !isNonNegativeInteger(pid) ||
+    (!modeAbsent && (typeof mode !== 'string' || !PROCESS_MODES.has(mode))) ||
+    (!pidAbsent && !isNonNegativeInteger(pid)) ||
     (upstreamPort !== null && !isNonNegativeInteger(upstreamPort)) ||
-    typeof startedAt !== 'string' ||
+    (!startedAtAbsent && typeof startedAt !== 'string') ||
     (url !== null && typeof url !== 'string') ||
     !Array.isArray(tailnetUrls) ||
     !tailnetUrls.every((item) => typeof item === 'string') ||
     typeof status !== 'string' ||
-    !PROCESS_STATUSES.has(status)
+    !PROCESS_STATUSES.has(status) ||
+    typeof state !== 'string' ||
+    !PROCESS_LIFECYCLES.has(state)
   ) {
-    throw new Error(`Dashboard app ${index} does not match schema version 1.`)
+    throw new Error(`Dashboard app ${index} does not match schema version 2.`)
   }
 
   return {
@@ -171,13 +192,14 @@ function parseApp(value: unknown, index: number): DashboardApp {
     project,
     service,
     kind: kind as ProcessKind,
-    mode: mode as ProcessMode,
-    pid,
+    mode: modeAbsent ? null : (mode as ProcessMode),
+    pid: pidAbsent ? null : (pid as number),
     upstream_port: upstreamPort,
-    started_at: startedAt,
+    started_at: startedAtAbsent ? null : (startedAt as string),
     url,
     tailnet_urls: tailnetUrls,
     status: status as ProcessStatus,
+    state: state as ProcessLifecycle,
   }
 }
 
@@ -192,6 +214,7 @@ export function parseDashboardSnapshot(value: unknown): DashboardSnapshot {
     background_count: backgroundCount,
     foreground_count: foregroundCount,
     attention_count: attentionCount,
+    degraded,
   } = value
 
   if (schemaVersion !== DASHBOARD_SCHEMA_VERSION) {
@@ -207,6 +230,9 @@ export function parseDashboardSnapshot(value: unknown): DashboardSnapshot {
   ) {
     throw new Error('The dashboard response has invalid summary counts.')
   }
+  if (degraded !== undefined && typeof degraded !== 'boolean') {
+    throw new Error('The dashboard response has an invalid degraded flag.')
+  }
 
   return {
     schema_version: DASHBOARD_SCHEMA_VERSION,
@@ -214,6 +240,8 @@ export function parseDashboardSnapshot(value: unknown): DashboardSnapshot {
     background_count: backgroundCount,
     foreground_count: foregroundCount,
     attention_count: attentionCount,
+    // Omitted when healthy.
+    degraded: degraded === true,
   }
 }
 
@@ -230,7 +258,8 @@ export function getFrontendPresentation(app: DashboardApp): FrontendPresentation
 }
 
 export function getNavigationTarget(app: DashboardApp): NavigationTarget | null {
-  if (app.status === 'stale') {
+  // Nothing is listening for either of these, so neither is a link.
+  if (app.status === 'stale' || app.status === 'not_started') {
     return null
   }
 
@@ -245,7 +274,19 @@ export function getNavigationTarget(app: DashboardApp): NavigationTarget | null 
 }
 
 export function isProcessRunning(status: ProcessStatus): boolean {
-  return status !== 'stale'
+  return status !== 'stale' && status !== 'not_started'
+}
+
+/**
+ * "Stopped" and "Not started" are both non-running, and the design system
+ * reserves hue for meaning, so they must read apart by wording rather than by
+ * a second grey.
+ */
+export function getLifecycleLabel(state: ProcessLifecycle): string {
+  if (state === 'running') {
+    return 'Running'
+  }
+  return state === 'stopped' ? 'Stopped' : 'Not started'
 }
 
 export function getRouteWarning(status: ProcessStatus): string | null {

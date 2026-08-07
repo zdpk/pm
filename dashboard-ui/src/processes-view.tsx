@@ -4,20 +4,27 @@ import RefreshCwIcon from 'lucide-react/dist/esm/icons/refresh-cw'
 
 import {
   getFrontendPresentation,
+  getLifecycleLabel,
   getNavigationTarget,
   getRouteWarning,
   isProcessRunning,
   type DashboardApp,
   type DashboardSnapshot,
-  type NavigationTarget,
 } from '@/dashboard'
 import { DashboardShell } from '@/dashboard-shell'
 import { useDashboard } from '@/use-dashboard'
 
 function processKey(app: DashboardApp) {
-  return `${app.workspace}/${app.project}/${app.service}/${app.pid}`
+  // A declared service has no PID; the triple is already unique for it, and the
+  // PID only disambiguates two foreground runs of the same program.
+  return `${app.workspace}/${app.project}/${app.service}/${app.pid ?? 'declared'}`
 }
 
+/** Absent because the service never ran — not a value. */
+const ABSENT = '—'
+
+/** The supporting-process list keeps the full badge set; the frontend card
+ * dropped it for a single status line. */
 function ProcessBadges({ app }: { app: DashboardApp }) {
   const running = isProcessRunning(app.status)
   const routeWarning = getRouteWarning(app.status)
@@ -30,7 +37,9 @@ function ProcessBadges({ app }: { app: DashboardApp }) {
           Running
         </span>
       ) : (
-        <span className="as-badge">Stopped</span>
+        // Stopped and never-started are both neutral and read apart by wording:
+        // hue is reserved for meaning, and neither of these is a fault.
+        <span className="as-badge">{getLifecycleLabel(app.state)}</span>
       )}
       {routeWarning ? (
         <span className="as-badge as-badge--danger">
@@ -38,9 +47,11 @@ function ProcessBadges({ app }: { app: DashboardApp }) {
           {routeWarning}
         </span>
       ) : null}
-      <span className="as-badge">
-        {app.mode === 'background' ? 'Background' : 'Foreground'}
-      </span>
+      {app.mode ? (
+        <span className="as-badge">
+          {app.mode === 'background' ? 'Background' : 'Foreground'}
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -79,42 +90,49 @@ function FrontendVisual({
 }
 
 /** Port, PID and Started are all countable, so the whole strip is monospaced. */
+/**
+ * A definition list can drop a term outright, so a service that never ran shows
+ * its port and stops there. The desktop table cannot do that — a column exists
+ * for every row — so it renders {@link ABSENT} instead.
+ */
 function ProcessMetadata({ app }: { app: DashboardApp }) {
   return (
     <dl className="pm-facts">
       <div>
         <dt>Port</dt>
-        <dd>{app.upstream_port ?? '—'}</dd>
+        <dd>{app.upstream_port ?? ABSENT}</dd>
       </div>
-      <div>
-        <dt>PID</dt>
-        <dd>{app.pid}</dd>
-      </div>
-      <div>
-        <dt>Started</dt>
-        <dd>{app.started_at}</dd>
-      </div>
+      {app.pid === null ? null : (
+        <div>
+          <dt>PID</dt>
+          <dd>{app.pid}</dd>
+        </div>
+      )}
+      {app.started_at === null ? null : (
+        <div>
+          <dt>Started</dt>
+          <dd>{app.started_at}</dd>
+        </div>
+      )}
     </dl>
   )
 }
 
-function navigationActionLabel(navigation: NavigationTarget | null): string {
-  if (!navigation) {
-    return 'Route unavailable'
-  }
-
-  let port = ''
-  try {
-    port = new URL(navigation.url).port
-  } catch {
-    // The full target remains on the card; a malformed URL simply omits its port label.
-  }
-  return `Open via ${navigation.kind}${port ? ` :${port}` : ''}`
-}
-
+/**
+ * Shot, identity, one status line — nothing else. The card used to carry a
+ * description paragraph, a Port/PID/Started strip, a mode badge and a footer
+ * restating the link target: six facts for a tile whose whole job is "this
+ * app, is it up, go there". A PID and a start timestamp are process-table
+ * facts, and the table below is where they now live alone.
+ *
+ * The port stays because it is how you tell two instances of the same app
+ * apart, and it is the one number worth reading at a glance.
+ */
 function FrontendCardBody({ app }: { app: DashboardApp }) {
   const presentation = getFrontendPresentation(app)
   const navigation = getNavigationTarget(app)
+  const running = isProcessRunning(app.status)
+  const routeWarning = getRouteWarning(app.status)
 
   return (
     <>
@@ -124,24 +142,31 @@ function FrontendCardBody({ app }: { app: DashboardApp }) {
       />
       <div className="pm-app__body">
         <div className="pm-app__head">
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span className="pm-app__path">
               {app.workspace} / {app.project} / {app.service}
             </span>
             <h3 className="pm-app__title">{presentation.displayName}</h3>
           </div>
-          <ProcessBadges app={app} />
-        </div>
-        <p className="pm-app__desc">{presentation.description}</p>
-        <ProcessMetadata app={app} />
-        <div className="pm-app__foot">
+          {/* The only affordance a launcher needs: "this leaves the dashboard".
+           * A stopped card has no arrow because it has no target. */}
           {navigation ? (
-            <span className="pm-app__open">
-              {navigationActionLabel(navigation)}
-              <ArrowUpRightIcon className="pm-icon" size={13} aria-hidden="true" />
-            </span>
-          ) : (
-            <span className="as-muted">Route unavailable</span>
+            <ArrowUpRightIcon
+              className="pm-app__go"
+              size={15}
+              aria-hidden="true"
+            />
+          ) : null}
+        </div>
+        <div className="pm-app__status">
+          <span className={`as-status${running ? ' as-status--ok' : ''}`}>
+            {running ? 'Running' : getLifecycleLabel(app.state)}
+          </span>
+          {routeWarning ? (
+            <span className="as-status as-status--danger">{routeWarning}</span>
+          ) : null}
+          {app.upstream_port === null ? null : (
+            <span className="pm-app__port">:{app.upstream_port}</span>
           )}
         </div>
       </div>
@@ -154,7 +179,10 @@ function FrontendCard({ app }: { app: DashboardApp }) {
   const navigation = getNavigationTarget(app)
 
   // A card that goes nowhere is not a link. Dimming an anchor and leaving it
-  // focusable would lie to the accessibility tree.
+  // focusable would lie to the accessibility tree. What the old treatment did
+  // get wrong is that `is-unavailable` was a 0.72 opacity and nothing else, so
+  // a dead process was visually indistinguishable from a live one and the card
+  // just silently ignored the click — see .pm-app.is-unavailable.
   if (!navigation) {
     return (
       <article
@@ -170,6 +198,9 @@ function FrontendCard({ app }: { app: DashboardApp }) {
     <a
       className="pm-app"
       href={navigation.url}
+      // The footer that used to name the target is gone, so the tooltip carries
+      // it for pointer users; aria-label already carried it for everyone else.
+      title={`Open via ${navigation.kind}`}
       aria-label={`Open ${presentation.displayName} via ${navigation.kind}`}
     >
       <FrontendCardBody app={app} />
@@ -233,7 +264,7 @@ function SupportingStatus({ app }: { app: DashboardApp }) {
   return (
     <>
       <span className={`as-status${running ? ' as-status--ok' : ''}`}>
-        {running ? 'Running' : 'Stopped'}
+        {running ? 'Running' : getLifecycleLabel(app.state)}
       </span>
       {routeWarning ? (
         <>
@@ -268,10 +299,16 @@ function SupportingDesktopTable({ apps }: { apps: DashboardApp[] }) {
               <td>
                 <SupportingStatus app={app} />
               </td>
-              <td>{app.mode === 'background' ? 'Background' : 'Foreground'}</td>
-              <td className="as-num">{app.upstream_port ?? '—'}</td>
-              <td className="as-num">{app.pid}</td>
-              <td>{app.started_at}</td>
+              <td>
+                {app.mode
+                  ? app.mode === 'background'
+                    ? 'Background'
+                    : 'Foreground'
+                  : ABSENT}
+              </td>
+              <td className="as-num">{app.upstream_port ?? ABSENT}</td>
+              <td className="as-num">{app.pid ?? ABSENT}</td>
+              <td>{app.started_at ?? ABSENT}</td>
             </tr>
           ))}
         </tbody>
@@ -420,6 +457,15 @@ function DashboardContent({
 
   return (
     <>
+      {/* Degraded means the declaration source was unreadable, so services that
+       * are not currently running are missing from the list below. Saying so is
+       * the difference between a short list and a wrong one. */}
+      {snapshot.degraded ? (
+        <p className="as-status as-status--danger" role="status">
+          Port allocations could not be read, so only running processes are
+          listed.
+        </p>
+      ) : null}
       <FrontendSection apps={frontends} />
       <SupportingSection apps={supporting} />
     </>

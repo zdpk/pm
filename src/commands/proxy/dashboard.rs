@@ -1,8 +1,15 @@
 //! Read-only dashboard API and embedded SPA for services managed by PM.
 //!
-//! `services.json` is the process registry. `ports.json` classifies each
-//! service, and `routes.json` is joined only to find a browser URL, so canonical
-//! and short aliases never create duplicate dashboard entries.
+//! `ports.json` declares which services exist and what kind each is, so it is
+//! what the app list is enumerated from; a service is visible because it is
+//! declared, not because it happens to be running. `services.json` and
+//! `foreground-processes.json` are joined onto that for runtime facts, and
+//! `manifest.json` filters out projects PM no longer manages. `routes.json` is
+//! joined only to find a browser URL, so canonical and short aliases never
+//! create duplicate dashboard entries.
+//!
+//! A tracked process with no declaration is still shown: a live process is an
+//! observed fact, and hiding it would defeat the point of the view.
 
 use crate::foreground_processes::{self, ForegroundProcessesData};
 use crate::models::{PortKind, PortsData};
@@ -14,7 +21,7 @@ use http_body_util::Full;
 use hyper::header::{ALLOW, CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE};
 use hyper::{Method, Response, StatusCode};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
@@ -22,7 +29,9 @@ use std::time::{Duration, Instant};
 
 pub(super) const HOSTNAME: &str = "pm.localhost";
 
-const DASHBOARD_SCHEMA_VERSION: u8 = 1;
+/// v2 made `pid`, `started_at`, and `mode` optional and added `state`, because
+/// a declared service that has never run has none of the first three.
+const DASHBOARD_SCHEMA_VERSION: u8 = 2;
 /// The dashboard's typography comes from Google Fonts, so the two origins that
 /// serve it are the only third parties this policy admits: `fonts.googleapis.com`
 /// for the stylesheet and `fonts.gstatic.com` for the font files. Without them
@@ -131,6 +140,19 @@ enum AppStatus {
     RouteMissing,
     RouteMismatch,
     Stale,
+    /// Declared in `ports.json` with no runtime record at all. Distinct from
+    /// `Stale`, which means a record exists and its process is gone.
+    NotStarted,
+}
+
+/// The coarse lifecycle the process view groups by. `AppStatus` stays the
+/// detailed routing signal; this answers only "is it up, down, or untouched".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum AppLifecycle {
+    Running,
+    Stopped,
+    NeverStarted,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -151,27 +173,49 @@ impl ProcessMode {
 
 impl AppStatus {
     fn is_process_running(self) -> bool {
-        self != Self::Stale
+        !matches!(self, Self::Stale | Self::NotStarted)
     }
 
     fn has_healthy_route(self) -> bool {
         self == Self::Running
     }
+
+    fn lifecycle(self) -> AppLifecycle {
+        match self {
+            // A routing problem is not a liveness problem: the process is up.
+            Self::Running | Self::RouteMissing | Self::RouteMismatch => AppLifecycle::Running,
+            Self::Stale => AppLifecycle::Stopped,
+            Self::NotStarted => AppLifecycle::NeverStarted,
+        }
+    }
+
+    /// Nothing is wrong with a service that has simply not been started, so it
+    /// must not inflate the attention count the way a stale record does.
+    fn needs_attention(self) -> bool {
+        !matches!(self, Self::Running | Self::NotStarted)
+    }
 }
 
+/// A declared service that has never run has no PID, no start time, and no
+/// mode. Those are omitted rather than defaulted, so a consumer never has to
+/// decide whether `pid: 0` means "unknown" or "init".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct DashboardApp {
     workspace: String,
     project: String,
     service: String,
     kind: Option<PortKind>,
-    mode: ProcessMode,
-    pid: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mode: Option<ProcessMode>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pid: Option<u32>,
     upstream_port: Option<u16>,
-    started_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    started_at: Option<String>,
     url: Option<String>,
     tailnet_urls: Vec<String>,
     status: AppStatus,
+    state: AppLifecycle,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -181,6 +225,11 @@ struct DashboardSnapshot {
     background_count: usize,
     foreground_count: usize,
     attention_count: usize,
+    /// Set when the declaration source could not be read, so the response
+    /// carries only tracked processes. A partial answer beats an error page on
+    /// a surface whose whole purpose is telling you what is running.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    degraded: bool,
 }
 
 impl Default for DashboardSnapshot {
@@ -191,6 +240,7 @@ impl Default for DashboardSnapshot {
             background_count: 0,
             foreground_count: 0,
             attention_count: 0,
+            degraded: false,
         }
     }
 }
@@ -201,6 +251,10 @@ struct DashboardSources<'a> {
     ports: &'a PortsData,
     foreground: &'a ForegroundProcessesData,
     tailnet_links: &'a HashMap<u16, Vec<String>>,
+    /// Projects the manifest still manages. `None` disables the membership
+    /// filter, which is what the unit-test builders want.
+    managed: Option<&'a HashSet<String>>,
+    degraded: bool,
 }
 
 pub(super) fn is_dashboard_host(host: &str, configured_hosts: &[String]) -> bool {
@@ -251,11 +305,30 @@ pub(super) async fn response(
             );
         }
     };
-    let ports = match load_ports_read_only() {
-        Ok(data) => data,
+    // `ports.json` is now the declaration source, not just a classifier, so a
+    // failure to read it costs the never-started entries. Report that rather
+    // than silently serving a shorter list.
+    let (ports, ports_degraded) = match load_ports_read_only() {
+        Ok(data) => (data, false),
         Err(error) => {
             eprintln!("pm-daemon: dashboard ports load error: {error}");
-            PortsData::default()
+            (PortsData::default(), true)
+        }
+    };
+
+    // Membership filter only. A project removed from the manifest keeps its
+    // allocations on disk, and those must not resurrect it on the dashboard.
+    let managed = match crate::config::load_manifest_read_only() {
+        Ok(manifest) => Some(
+            manifest
+                .projects
+                .iter()
+                .map(|project| format!("{}/{}", project.workspace, project.name))
+                .collect::<HashSet<String>>(),
+        ),
+        Err(error) => {
+            eprintln!("pm-daemon: dashboard manifest load error: {error}");
+            None
         }
     };
 
@@ -269,6 +342,7 @@ pub(super) async fn response(
     let tailnet_links = tokio::task::spawn_blocking(discover_tailnet_links)
         .await
         .unwrap_or_default();
+
     let snapshot = build_snapshot_with_extras(
         DashboardSources {
             routes,
@@ -276,6 +350,8 @@ pub(super) async fn response(
             ports: &ports,
             foreground: &foreground,
             tailnet_links: &tailnet_links,
+            managed: managed.as_ref(),
+            degraded: ports_degraded,
         },
         proxy_port,
         services::pid_alive,
@@ -283,6 +359,7 @@ pub(super) async fn response(
     );
     dashboard_api_response(method, &snapshot)
 }
+
 
 fn dashboard_asset(path: &str) -> Option<DashboardAsset> {
     DASHBOARD_ASSETS
@@ -421,6 +498,8 @@ where
             ports: &ports,
             foreground: &foreground,
             tailnet_links: &tailnet_links,
+            managed: None,
+            degraded: false,
         },
         proxy_port,
         is_alive,
@@ -444,8 +523,14 @@ where
         ports,
         foreground,
         tailnet_links,
+        managed,
+        degraded,
     } = sources;
     let mut apps = Vec::new();
+    // Every (project, service) that already has a runtime record. A declared
+    // service is only synthesized when it is absent from this set, so a live
+    // process always wins and is never duplicated by its declaration.
+    let mut tracked: HashSet<(String, String)> = HashSet::new();
 
     for (project_key, project_services) in &services.projects {
         let (workspace, project) = project_key
@@ -484,15 +569,16 @@ where
                 None
             };
 
+            tracked.insert((project_key.clone(), service.clone()));
             apps.push(DashboardApp {
                 workspace: workspace.clone(),
                 project: project.clone(),
                 service: service.clone(),
                 kind: service_kind(ports, project_key, service, state.port),
-                mode: ProcessMode::Background,
-                pid: state.pid,
+                mode: Some(ProcessMode::Background),
+                pid: Some(state.pid),
                 upstream_port: Some(state.port),
-                started_at: state.started_at.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
+                started_at: Some(state.started_at.format("%Y-%m-%d %H:%M:%S UTC").to_string()),
                 url,
                 tailnet_urls: if alive {
                     tailnet_links.get(&state.port).cloned().unwrap_or_default()
@@ -500,61 +586,103 @@ where
                     Vec::new()
                 },
                 status,
+                state: status.lifecycle(),
+            });
+        }
+    }
+
+    // Declared but not tracked. Visibility must not depend on how a service
+    // ended: `pm stop` deletes the runtime record, a crash leaves a stale one,
+    // and both should read as "not running" rather than one disappearing.
+    for (project_key, port_project) in &ports.projects {
+        if managed.is_some_and(|managed| !managed.contains(project_key)) {
+            continue;
+        }
+        for (service, declared) in &port_project.services {
+            // Infrastructure ports are not applications, matching the existing
+            // exclusion of shared database containers.
+            if declared.kind == PortKind::Infra {
+                continue;
+            }
+            if tracked.contains(&(project_key.clone(), service.clone())) {
+                continue;
+            }
+            apps.push(DashboardApp {
+                workspace: port_project.workspace.clone(),
+                project: port_project.project.clone(),
+                service: service.clone(),
+                kind: Some(declared.kind),
+                mode: None,
+                pid: None,
+                // The allocation is what the port is for; report it even though
+                // nothing is listening on it yet.
+                upstream_port: Some(declared.port),
+                started_at: None,
+                url: None,
+                tailnet_urls: Vec::new(),
+                status: AppStatus::NotStarted,
+                state: AppLifecycle::NeverStarted,
             });
         }
     }
 
     for process in foreground.processes.values() {
         let alive = is_foreground_alive(process);
+        let status = if alive {
+            AppStatus::Running
+        } else {
+            AppStatus::Stale
+        };
         apps.push(DashboardApp {
             workspace: process.workspace.clone(),
             project: process.project.clone(),
             service: process.program.clone(),
             kind: None,
-            mode: ProcessMode::Foreground,
-            pid: process.pid,
+            mode: Some(ProcessMode::Foreground),
+            pid: Some(process.pid),
             upstream_port: None,
-            started_at: process
-                .started_at
-                .format("%Y-%m-%d %H:%M:%S UTC")
-                .to_string(),
+            started_at: Some(
+                process
+                    .started_at
+                    .format("%Y-%m-%d %H:%M:%S UTC")
+                    .to_string(),
+            ),
             url: None,
             tailnet_urls: Vec::new(),
-            status: if alive {
-                AppStatus::Running
-            } else {
-                AppStatus::Stale
-            },
+            status,
+            state: status.lifecycle(),
         });
     }
 
+    // A never-started service has no mode, so it sorts under the empty label
+    // rather than being grouped with background processes it is not one of.
     apps.sort_by(|left, right| {
         (
             &left.workspace,
             &left.project,
-            left.mode.label(),
+            left.mode.map(ProcessMode::label).unwrap_or(""),
             &left.service,
             left.pid,
         )
             .cmp(&(
                 &right.workspace,
                 &right.project,
-                right.mode.label(),
+                right.mode.map(ProcessMode::label).unwrap_or(""),
                 &right.service,
                 right.pid,
             ))
     });
     let background_count = apps
         .iter()
-        .filter(|app| app.mode == ProcessMode::Background && app.status.is_process_running())
+        .filter(|app| app.mode == Some(ProcessMode::Background) && app.status.is_process_running())
         .count();
     let foreground_count = apps
         .iter()
-        .filter(|app| app.mode == ProcessMode::Foreground && app.status.is_process_running())
+        .filter(|app| app.mode == Some(ProcessMode::Foreground) && app.status.is_process_running())
         .count();
     let attention_count = apps
         .iter()
-        .filter(|app| app.status != AppStatus::Running)
+        .filter(|app| app.status.needs_attention())
         .count();
 
     DashboardSnapshot {
@@ -563,6 +691,7 @@ where
         background_count,
         foreground_count,
         attention_count,
+        degraded,
     }
 }
 
@@ -1028,6 +1157,8 @@ mod tests {
                 ports: &ports,
                 foreground: &foreground,
                 tailnet_links: &tailnet_links,
+                managed: None,
+                degraded: false,
             },
             7100,
             |_| true,
@@ -1037,13 +1168,13 @@ mod tests {
         assert_eq!(snapshot.background_count + snapshot.foreground_count, 2);
         assert_eq!(snapshot.background_count, 1);
         assert_eq!(snapshot.foreground_count, 1);
-        assert_eq!(snapshot.apps[0].mode, ProcessMode::Background);
+        assert_eq!(snapshot.apps[0].mode, Some(ProcessMode::Background));
         assert_eq!(snapshot.apps[0].kind, Some(PortKind::Frontend));
         assert_eq!(
             snapshot.apps[0].tailnet_urls,
             vec!["https://m5-air.example.ts.net:8443/"]
         );
-        assert_eq!(snapshot.apps[1].mode, ProcessMode::Foreground);
+        assert_eq!(snapshot.apps[1].mode, Some(ProcessMode::Foreground));
         assert_eq!(snapshot.apps[1].kind, None);
         assert_eq!(snapshot.apps[1].upstream_port, None);
     }
@@ -1068,6 +1199,8 @@ mod tests {
                 ports: &ports,
                 foreground: &ForegroundProcessesData::default(),
                 tailnet_links: &HashMap::new(),
+                managed: None,
+                degraded: false,
             },
             7100,
             |_| true,
@@ -1284,6 +1417,188 @@ mod tests {
         );
     }
 
+    /// The defect this change exists for: two frontends, both dead, differing
+    /// only in how they ended. `pm stop` deletes the runtime record and a crash
+    /// leaves a stale one, and previously only the crashed one was visible.
+    #[test]
+    fn visibility_does_not_depend_on_how_a_service_ended() {
+        // `b` crashed and kept its record; `a` was stopped and has none.
+        let services = services(&[("personal/b", "front", state(2, 18_002))]);
+        let ports = ports(&[
+            ("personal/a", "front", PortKind::Frontend, 18_001),
+            ("personal/b", "front", PortKind::Frontend, 18_002),
+        ]);
+
+        let snapshot = build_snapshot_with_extras(
+            DashboardSources {
+                routes: &RoutesData::default(),
+                services: &services,
+                ports: &ports,
+                foreground: &ForegroundProcessesData::default(),
+                tailnet_links: &HashMap::new(),
+                managed: None,
+                degraded: false,
+            },
+            7100,
+            |_| false,
+            |_| false,
+        );
+
+        let find = |project: &str| {
+            snapshot
+                .apps
+                .iter()
+                .find(|app| app.project == project && app.service == "front")
+                .unwrap_or_else(|| panic!("{project}/front must be visible"))
+        };
+
+        assert_eq!(find("a").state, AppLifecycle::NeverStarted);
+        assert_eq!(find("b").state, AppLifecycle::Stopped);
+        for project in ["a", "b"] {
+            assert_ne!(find(project).state, AppLifecycle::Running);
+            assert!(!find(project).status.is_process_running());
+        }
+    }
+
+    #[test]
+    fn a_declared_service_that_never_ran_reports_its_allocation_without_runtime_fields() {
+        let ports = ports(&[(
+            "personal/social-manager",
+            "front",
+            PortKind::Frontend,
+            17_790,
+        )]);
+
+        let snapshot = build_snapshot_with_extras(
+            DashboardSources {
+                routes: &RoutesData::default(),
+                services: &ServicesData::default(),
+                ports: &ports,
+                foreground: &ForegroundProcessesData::default(),
+                tailnet_links: &HashMap::new(),
+                managed: None,
+                degraded: false,
+            },
+            7100,
+            |_| true,
+            |_| false,
+        );
+
+        assert_eq!(snapshot.apps.len(), 1);
+        let app = &snapshot.apps[0];
+        assert_eq!(app.state, AppLifecycle::NeverStarted);
+        assert_eq!(app.status, AppStatus::NotStarted);
+        assert_eq!(app.upstream_port, Some(17_790));
+        assert_eq!(app.pid, None);
+        assert_eq!(app.started_at, None);
+        assert_eq!(app.mode, None);
+        assert_eq!(app.url, None);
+        // Not started is not a problem to fix.
+        assert_eq!(snapshot.attention_count, 0);
+        assert_eq!(snapshot.background_count, 0);
+    }
+
+    #[test]
+    fn infra_allocations_are_not_applications() {
+        let ports = ports(&[
+            ("personal/site", "front", PortKind::Frontend, 18_001),
+            ("personal/site", "infra", PortKind::Infra, 46_011),
+        ]);
+
+        let snapshot = build_snapshot_with_extras(
+            DashboardSources {
+                routes: &RoutesData::default(),
+                services: &services(&[]),
+                ports: &ports,
+                foreground: &ForegroundProcessesData::default(),
+                tailnet_links: &HashMap::new(),
+                managed: None,
+                degraded: false,
+            },
+            7100,
+            |_| true,
+            |_| false,
+        );
+
+        assert_eq!(snapshot.apps.len(), 1);
+        assert_eq!(snapshot.apps[0].service, "front");
+    }
+
+    #[test]
+    fn a_live_process_whose_declaration_was_removed_stays_visible() {
+        let services = services(&[("personal/c", "legacy", state(9, 18_009))]);
+
+        let snapshot = build_snapshot_with_extras(
+            DashboardSources {
+                routes: &RoutesData::default(),
+                services: &services,
+                ports: &PortsData::default(),
+                foreground: &ForegroundProcessesData::default(),
+                tailnet_links: &HashMap::new(),
+                managed: None,
+                degraded: false,
+            },
+            7100,
+            |_| true,
+            |_| false,
+        );
+
+        assert_eq!(snapshot.apps.len(), 1);
+        assert_eq!(snapshot.apps[0].service, "legacy");
+        assert_eq!(snapshot.apps[0].state, AppLifecycle::Running);
+    }
+
+    #[test]
+    fn a_declaration_is_not_duplicated_by_its_runtime_record() {
+        let services = services(&[("personal/site", "front", state(1, 18_001))]);
+        let ports = ports(&[("personal/site", "front", PortKind::Frontend, 18_001)]);
+
+        let snapshot = build_snapshot_with_extras(
+            DashboardSources {
+                routes: &RoutesData::default(),
+                services: &services,
+                ports: &ports,
+                foreground: &ForegroundProcessesData::default(),
+                tailnet_links: &HashMap::new(),
+                managed: None,
+                degraded: false,
+            },
+            7100,
+            |_| true,
+            |_| false,
+        );
+
+        assert_eq!(snapshot.apps.len(), 1);
+        assert_eq!(snapshot.apps[0].pid, Some(1));
+    }
+
+    #[test]
+    fn a_project_the_manifest_no_longer_manages_is_excluded() {
+        let ports = ports(&[
+            ("personal/kept", "front", PortKind::Frontend, 18_001),
+            ("personal/removed", "front", PortKind::Frontend, 18_002),
+        ]);
+        let managed = HashSet::from(["personal/kept".to_string()]);
+
+        let snapshot = build_snapshot_with_extras(
+            DashboardSources {
+                routes: &RoutesData::default(),
+                services: &ServicesData::default(),
+                ports: &ports,
+                foreground: &ForegroundProcessesData::default(),
+                tailnet_links: &HashMap::new(),
+                managed: Some(&managed),
+                degraded: false,
+            },
+            7100,
+            |_| true,
+            |_| false,
+        );
+
+        assert_eq!(snapshot.apps.len(), 1);
+        assert_eq!(snapshot.apps[0].project, "kept");
+    }
+
     #[tokio::test]
     async fn dashboard_api_serializes_only_the_versioned_read_model() {
         let snapshot = DashboardSnapshot {
@@ -1294,31 +1609,34 @@ mod tests {
                     project: "social-manager".into(),
                     service: "front".into(),
                     kind: Some(PortKind::Frontend),
-                    mode: ProcessMode::Background,
-                    pid: 42,
+                    mode: Some(ProcessMode::Background),
+                    pid: Some(42),
                     upstream_port: Some(17_790),
-                    started_at: "2026-07-25 12:30:00 UTC".into(),
+                    started_at: Some("2026-07-25 12:30:00 UTC".into()),
                     url: Some("http://front.social-manager.personal.localhost:7100/".into()),
                     tailnet_urls: vec!["https://m5-air.tail4beb79.ts.net:14443/".into()],
                     status: AppStatus::Running,
+                    state: AppLifecycle::Running,
                 },
                 DashboardApp {
                     workspace: "personal".into(),
                     project: "worker".into(),
                     service: "pnpm".into(),
                     kind: None,
-                    mode: ProcessMode::Foreground,
-                    pid: 77,
+                    mode: Some(ProcessMode::Foreground),
+                    pid: Some(77),
                     upstream_port: None,
-                    started_at: "2026-07-25 12:31:00 UTC".into(),
+                    started_at: Some("2026-07-25 12:31:00 UTC".into()),
                     url: None,
                     tailnet_urls: Vec::new(),
                     status: AppStatus::Stale,
+                    state: AppLifecycle::Stopped,
                 },
             ],
             background_count: 1,
             foreground_count: 0,
             attention_count: 1,
+            degraded: false,
         };
 
         let get = dashboard_api_response(&Method::GET, &snapshot);
@@ -1332,7 +1650,7 @@ mod tests {
         let body = get.into_body().collect().await.unwrap().to_bytes();
         let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
 
-        assert_eq!(value["schema_version"], 1);
+        assert_eq!(value["schema_version"], 2);
         assert_eq!(value["background_count"], 1);
         assert_eq!(value["foreground_count"], 0);
         assert_eq!(value["attention_count"], 1);
@@ -1342,6 +1660,8 @@ mod tests {
             .keys()
             .map(String::as_str)
             .collect::<std::collections::BTreeSet<_>>();
+        // `degraded` is absent when false, so a healthy response keeps the
+        // v1 root shape plus nothing.
         assert_eq!(
             root_fields,
             [
@@ -1374,6 +1694,7 @@ mod tests {
                 "url",
                 "tailnet_urls",
                 "status",
+                "state",
             ]
             .into_iter()
             .collect()
@@ -1381,6 +1702,7 @@ mod tests {
         assert_eq!(app["kind"], "frontend");
         assert_eq!(app["mode"], "background");
         assert_eq!(app["status"], "running");
+        assert_eq!(app["state"], "running");
         assert_eq!(
             app["tailnet_urls"][0],
             "https://m5-air.tail4beb79.ts.net:14443/"

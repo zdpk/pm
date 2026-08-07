@@ -223,10 +223,37 @@
     background: var(--as-canvas);
     color: inherit;
     text-decoration: none;
-    transition: border-color var(--as-dur-fast) var(--as-ease-out);
+    transition:
+      border-color var(--as-dur-fast) var(--as-ease-out),
+      background-color var(--as-dur-fast) var(--as-ease-out);
   }
-  .pm-app:hover { border-color: var(--as-line-strong); }
-  .pm-app.is-unavailable { opacity: 0.72; }
+  .pm-app:not(.is-unavailable):hover {
+    border-color: var(--as-line-strong);
+    background: var(--as-hover);
+  }
+
+  /* A stopped process has no link target, and the previous 0.72 opacity was not
+   * enough to say so: the product shot — the loudest thing in the frame — stayed
+   * at full colour, so a dead card read as a live one that ignored the click.
+   * Greying the shot is the signal that carries at a glance; the dashed border
+   * is aster's existing "not firm" idiom (.as-badge--tentative), so this costs
+   * no new hue; and the chrome stops responding to the pointer entirely. */
+  .pm-app.is-unavailable {
+    border-style: dashed;
+    background: var(--as-sunken);
+  }
+  /* The one card where the media surface DOES follow the theme. --as-media is
+   * fixed white so live artwork drawn on white cannot vanish in dark mode; a
+   * dead card wants the opposite, and fading the shot against a fixed white
+   * backing only turns it into a bright grey slab that outshouts the live card
+   * next to it. Sunken lets it recede in both themes. */
+  .pm-app.is-unavailable .pm-app__media { background: var(--as-sunken); }
+  .pm-app.is-unavailable .pm-app__media img,
+  .pm-app.is-unavailable .pm-app__placeholder {
+    filter: grayscale(1);
+    opacity: 0.3;
+  }
+  .pm-app.is-unavailable .pm-app__title { color: var(--as-ink-3); }
 
   /* Media never follows the theme (--as-media). Product shots are drawn on
    * white and often carry transparency; a themed backing loses them in dark. */
@@ -250,10 +277,13 @@
     font-size: var(--as-t-sm);
   }
 
+  /* Two rows now — identity and status — so the body no longer sets the card's
+   * height on its own. `center` keeps it optically aligned against the shot
+   * beside it once the desktop layout turns the media into a column. */
   .pm-app__body {
     display: grid;
-    align-content: start;
-    gap: var(--as-sp-3);
+    align-content: center;
+    gap: var(--as-sp-2);
     padding: var(--as-sp-4);
   }
   .pm-app__head {
@@ -269,14 +299,25 @@
     font-size: var(--as-t-2xs);
   }
   .pm-app__title { margin-top: 2px; font-size: var(--as-t-xl); }
-  .pm-app__desc {
-    color: var(--as-ink-3);
-    font-size: var(--as-t-sm);
-    line-height: var(--as-lh-relaxed);
+  .pm-app__go { flex: none; margin-top: 2px; color: var(--as-ink-4); }
+  /* Running/Stopped, then the route warning if there is one, then the port.
+   * Wraps rather than truncates: at three cards across 1440 a warning plus a
+   * port is already close to the body width. */
+  .pm-app__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as-sp-1) var(--as-sp-3);
   }
-  /* Narrow on purpose: at three cards across 1440 the body is ~315px, and a
-   * badge column any wider forces the serif title onto two lines. Badges stack;
-   * the title never wraps. */
+  .pm-app__port {
+    color: var(--as-ink-4);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Only the supporting-process list still stacks badges. Narrow on purpose:
+   * at 390px the identity beside it must keep the room to wrap first. */
   .pm-app__tags {
     display: flex;
     flex-wrap: wrap;
@@ -284,17 +325,6 @@
     gap: var(--as-sp-1);
     max-width: 104px;
   }
-  .pm-app__foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--as-sp-3);
-    padding-top: var(--as-sp-3);
-    border-top: 1px solid var(--as-rule);
-    font-size: var(--as-t-sm);
-  }
-  .pm-app__open { display: inline-flex; align-items: center; gap: var(--as-sp-2); }
-  .pm-app__foot .as-muted { font-size: var(--as-t-sm); }
 
   /* Port · PID · Started. Three countables, so the whole strip is mono.
    * Sized to content rather than in thirds — a port is 5 characters and a
@@ -818,8 +848,12 @@
 
     .pm-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .pm-app { grid-template-columns: minmax(110px, 0.36fr) minmax(0, 1fr); }
+    /* The body is two short rows now, so `auto` would let the shot collapse into
+     * a ~90px letterbox. A portrait ratio hands the height back to the media,
+     * which is the card's identity — and the card still lands at 149px against
+     * the 325px it took carrying a description and a three-column fact strip. */
     .pm-app__media {
-      aspect-ratio: auto;
+      aspect-ratio: 3 / 4;
       border-bottom: 0;
       border-right: 1px solid var(--as-rule);
     }

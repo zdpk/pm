@@ -25,11 +25,7 @@ import type {
   ProjectDiagnostic,
   ProjectPortfolioEntry,
 } from "../../src/dashboard-projects";
-import {
-  getRouteWarning,
-  isProcessRunning,
-  type DashboardApp,
-} from "../../src/dashboard";
+import { getRouteWarning, isProcessRunning } from "../../src/dashboard";
 import {
   DETAIL_PROJECT,
   FRONTENDS,
@@ -212,22 +208,6 @@ const IMAGES: Record<string, string> = {
   "prod/topclass/front": "topclass",
 };
 
-function processBadges(app: DashboardApp): string {
-  const running = isProcessRunning(app.status);
-  const warning = getRouteWarning(app.status);
-  return [
-    running
-      ? '<span class="as-badge as-badge--ok"><span class="as-badge__dot"></span>Running</span>'
-      : '<span class="as-badge">Stopped</span>',
-    warning
-      ? `<span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>${warning}</span>`
-      : "",
-    `<span class="as-badge">${app.mode === "background" ? "Background" : "Foreground"}</span>`,
-  ]
-    .filter(Boolean)
-    .join("\n          ");
-}
-
 function appCard(entry: FrontendApp): string {
   const { app, open } = entry;
   const identity = `${app.workspace}/${app.project}/${app.service}`;
@@ -236,27 +216,22 @@ function appCard(entry: FrontendApp): string {
     ? `<img src="../assets/${image}.jpg" alt="" width="640" height="480" loading="eager">`
     : `<div class="pm-app__placeholder">${icon("box", 24)}<span>${escapeHtml(entry.displayName)}</span></div>`;
 
-  const foot = open
-    ? `<span class="pm-app__open">Open via ${open.kind} :${open.port} ${icon("arrow-up-right", 13)}</span>`
-    : `<span class="as-muted">Route unavailable</span>`;
+  const running = isProcessRunning(app.status);
+  const warning = getRouteWarning(app.status);
 
   const body = `<div class="pm-app__body">
       <div class="pm-app__head">
-        <div>
+        <div style="min-width:0">
           <span class="pm-app__path">${app.workspace} / ${app.project} / ${app.service}</span>
           <h3 class="pm-app__title">${escapeHtml(entry.displayName)}</h3>
         </div>
-        <div class="pm-app__tags">
-          ${processBadges(app)}
-        </div>
+        ${open ? icon("arrow-up-right", 15, "pm-app__go") : ""}
       </div>
-      <p class="pm-app__desc">${escapeHtml(entry.description)}</p>
-      <dl class="pm-facts">
-        <div><dt>Port</dt><dd>${app.upstream_port ?? "—"}</dd></div>
-        <div><dt>PID</dt><dd>${app.pid}</dd></div>
-        <div><dt>Started</dt><dd>${escapeHtml(app.started_at)}</dd></div>
-      </dl>
-      <div class="pm-app__foot">${foot}</div>
+      <div class="pm-app__status">
+        <span class="as-status${running ? " as-status--ok" : ""}">${running ? "Running" : "Stopped"}</span>
+        ${warning ? `<span class="as-status as-status--danger">${warning}</span>` : ""}
+        ${app.upstream_port === null ? "" : `<span class="pm-app__port">:${app.upstream_port}</span>`}
+      </div>
     </div>`;
 
   const inner = `<div class="pm-app__media">${media}</div>\n    ${body}`;
@@ -313,6 +288,7 @@ function supportingList(): string {
             <div class="pm-app__tags">
               <span class="as-badge${running ? " as-badge--ok" : ""}">${running ? '<span class="as-badge__dot"></span>Running' : "Stopped"}</span>
               ${warning ? `<span class="as-badge as-badge--danger"><span class="as-badge__dot"></span>${warning}</span>` : ""}
+              <span class="as-badge">${app.mode === "background" ? "Background" : "Foreground"}</span>
             </div>
           </div>
           <dl class="pm-facts">

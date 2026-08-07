@@ -60,11 +60,20 @@ const PATHS: Record<string, string> = {
     '<path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/>',
 };
 
-export function icon(name: keyof typeof PATHS | string, size = 14): string {
+/**
+ * `className` mirrors what the React component passes: most icons sit inside a
+ * line box and take .pm-icon, but a few are flex children with their own class
+ * and no baseline to correct for.
+ */
+export function icon(
+  name: keyof typeof PATHS | string,
+  size = 14,
+  className = "pm-icon",
+): string {
   const body = PATHS[name];
   if (!body) throw new Error(`unknown icon: ${name}`);
   return (
-    `<svg class="pm-icon" width="${size}" height="${size}" viewBox="0 0 24 24" ` +
+    `<svg class="${className}" width="${size}" height="${size}" viewBox="0 0 24 24" ` +
     `fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ` +
     `stroke-linejoin="round" aria-hidden="true">${body}</svg>`
   );
