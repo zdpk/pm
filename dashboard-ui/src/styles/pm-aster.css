@@ -273,7 +273,10 @@
     justify-items: center;
     gap: var(--as-sp-2);
     height: 100%;
-    color: #9e9e9e;
+    /* --as-media stays white in both themes, so the ink must not flip with
+     * them. ink-4 is #808080 on either side (3.9:1 on white); #9e9e9e was
+     * aster's dark muted value and reached only 2.7:1 here. */
+    color: var(--as-ink-4);
     font-size: var(--as-t-sm);
   }
 
