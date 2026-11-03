@@ -1,5 +1,13 @@
 # Projects dashboard design QA
 
+> **Superseded.** This pass judged the Projects view against concept images
+> with a warm-neutral canvas and olive status colours. The dashboard is built
+> on the aster design system instead (commit `2dca62a`; see
+> `design/claude/pm-dashboard-aster-v1/DELTA.md`): a chroma-zero canvas, ink as
+> the accent, and hue only for status. The findings below describe that olive
+> direction and were not re-run against the aster build; keep them as the
+> record of that pass, not as the current visual reference.
+
 ## Evidence
 
 - Source visual truth:
