@@ -207,11 +207,24 @@ pub enum Commands {
     ///   the project directory with port-related env vars injected.
     ///   Example: `pm run myproj -- pnpm dev`. v0.3.0 behavior preserved.
     Run {
+        /// Route an explicit command through the managed service lifecycle.
+        #[arg(long)]
+        service: Option<String>,
         /// Project / service identifiers (orchestrator mode), or project
         /// name (legacy mode). Up to 2 positional args supported.
         positional: Vec<String>,
 
         /// Command to execute (legacy mode). Pass after `--`.
+        #[arg(last = true)]
+        command: Vec<String>,
+    },
+
+    #[command(name = "__service", hide = true)]
+    ServiceChild {
+        workspace: String,
+        project: String,
+        service: String,
+        state: String,
         #[arg(last = true)]
         command: Vec<String>,
     },
@@ -664,6 +677,24 @@ pub enum PortsCommand {
         /// Service kind to release (repeatable; default: all)
         #[arg(short, long, value_enum)]
         kind: Vec<PortKind>,
+    },
+
+    /// Pin a service to a specific port and lock it
+    ///
+    /// For an address registered elsewhere — an OAuth redirect URI, a webhook
+    /// — that must not move. The port is written to ports.json and locked, so
+    /// neither `assign --force` nor `repair` changes it. A running service
+    /// keeps its old port until `pm run` restarts it.
+    Set {
+        /// Port to pin
+        port: u16,
+
+        /// Project name (default: current project)
+        project: Option<String>,
+
+        /// Service key such as front, back, learn
+        #[arg(long)]
+        service: String,
     },
 
     /// Lock a service port against automatic repair

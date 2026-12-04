@@ -15,7 +15,10 @@ pub mod control;
 pub mod daemon;
 mod dashboard;
 mod dashboard_projects;
+mod favicon;
+mod lifecycle;
 mod list;
+pub(crate) mod meshnet;
 mod reverse;
 
 use crate::cli::ProxyCommand;

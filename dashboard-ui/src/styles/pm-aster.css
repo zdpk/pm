@@ -232,41 +232,33 @@
     background: var(--as-hover);
   }
 
-  /* A stopped process has no link target, and the previous 0.72 opacity was not
-   * enough to say so: the product shot — the loudest thing in the frame — stayed
-   * at full colour, so a dead card read as a live one that ignored the click.
-   * Greying the shot is the signal that carries at a glance; the dashed border
-   * is aster's existing "not firm" idiom (.as-badge--tentative), so this costs
-   * no new hue; and the chrome stops responding to the pointer entirely. */
+  /* Stopped apps keep recognizable icon colors; status and dashed borders
+   * communicate that the service is unavailable. */
   .pm-app.is-unavailable {
     border-style: dashed;
     background: var(--as-sunken);
   }
-  /* The one card where the media surface DOES follow the theme. --as-media is
-   * fixed white so live artwork drawn on white cannot vanish in dark mode; a
-   * dead card wants the opposite, and fading the shot against a fixed white
-   * backing only turns it into a bright grey slab that outshouts the live card
-   * next to it. Sunken lets it recede in both themes. */
+  /* A subdued backing keeps stopped cards visually quieter. */
   .pm-app.is-unavailable .pm-app__media { background: var(--as-sunken); }
   .pm-app.is-unavailable .pm-app__media img,
   .pm-app.is-unavailable .pm-app__placeholder {
-    filter: grayscale(1);
-    opacity: 0.3;
+    opacity: 0.65;
   }
   .pm-app.is-unavailable .pm-app__title { color: var(--as-ink-3); }
 
-  /* Media never follows the theme (--as-media). Product shots are drawn on
-   * white and often carry transparency; a themed backing loses them in dark. */
+  /* Keep SVG prefers-color-scheme and placeholder contrast aligned with
+   * the neutral light icon surface, even when the dashboard uses dark mode. */
   .pm-app__media {
-    display: block;
+    display: grid;
+    place-items: center;
+    color-scheme: light;
     aspect-ratio: 4 / 3;
     background: var(--as-media);
     border-bottom: 1px solid var(--as-rule);
     overflow: hidden;
   }
-  .pm-app__media img { width: 100%; height: 100%; object-fit: cover; }
-  /* No registered artwork. Drawn on the media surface, not the theme surface,
-   * so the fallback occupies the same visual slot as a real screenshot. */
+  .pm-app__media img { width: 40px; height: 40px; max-width: 60%; max-height: 60%; object-fit: contain; }
+  /* Missing site icons use recognizable initials. */
   .pm-app__placeholder {
     display: grid;
     place-content: center;
@@ -285,6 +277,7 @@
    * beside it once the desktop layout turns the media into a column. */
   .pm-app__body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: var(--as-sp-2);
     padding: var(--as-sp-4);
@@ -317,6 +310,33 @@
     font-family: var(--as-font-mono);
     font-size: var(--as-t-2xs);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* At phone widths a full-width 4:3 shot makes each launcher more than
+   * 350px tall, so only two applications fit in the initial viewport. Treat
+   * the same content as a compact launcher row: the artwork becomes a small
+   * square identity cue and the useful status stays beside it. Kept after the
+   * base card rules so these declarations win within the same cascade layer. */
+  @media (max-width: 899px) {
+    .pm-apps { gap: var(--as-sp-2); }
+    .pm-app { grid-template-columns: 96px minmax(0, 1fr); }
+    .pm-app__media {
+      aspect-ratio: 1;
+      border-right: 1px solid var(--as-rule);
+      border-bottom: 0;
+    }
+    .pm-app__body {
+      min-width: 0;
+      gap: var(--as-sp-1);
+      padding: var(--as-sp-3);
+    }
+    .pm-app__path {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pm-app__title { font-size: var(--as-t-lg); }
+    .pm-app__status { column-gap: var(--as-sp-2); }
   }
 
   /* Only the supporting-process list still stacks badges. Narrow on purpose:
@@ -354,6 +374,154 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .pm-workspaces { display: grid; gap: var(--as-sp-6); }
+  .pm-workspace { min-width: 0; }
+  .pm-workspace__head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--as-sp-2);
+    margin-bottom: var(--as-sp-3);
+    padding-bottom: var(--as-sp-2);
+    border-bottom: 1px solid var(--as-rule);
+  }
+  .pm-workspace__head h3 {
+    margin: 0;
+    color: var(--as-ink-2);
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-sm);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .pm-workspace__count {
+    flex-shrink: 0;
+    color: var(--as-ink-4);
+    font-size: var(--as-t-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The application screen is a launcher, not a process inspector. These
+   * file-like tiles intentionally override the older process-card treatment
+   * above while the shared project and detail layouts keep their own rules. */
+  .pm-apps {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    gap: var(--as-sp-2);
+  }
+  .pm-app {
+    position: relative;
+    display: block;
+    min-width: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    transition: background-color var(--as-dur-fast) var(--as-ease-out);
+  }
+  .pm-app:hover,
+  .pm-app:focus-visible { background: var(--as-hover); }
+  .pm-app:hover .pm-app__media,
+  .pm-app:focus-visible .pm-app__media { border-color: var(--as-line-strong); }
+
+  .pm-app__media {
+    aspect-ratio: 1;
+    margin-bottom: var(--as-sp-2);
+    border: 1px solid var(--as-rule);
+    border-radius: var(--as-r-md);
+  }
+  .pm-app__placeholder {
+    gap: var(--as-sp-1);
+    padding: var(--as-sp-2);
+    color: var(--as-ink-4);
+    font-size: var(--as-t-xl);
+    font-weight: 600;
+    text-align: center;
+  }
+  .pm-app.is-unavailable {
+    border: 0;
+    background: none;
+  }
+  .pm-app.is-unavailable:hover,
+  .pm-app.is-unavailable:focus-visible { background: var(--as-hover); }
+  .pm-app.is-unavailable .pm-app__media {
+    border: 1px dashed var(--as-line);
+    background: var(--as-sunken);
+  }
+  .pm-app.is-unavailable .pm-app__media img,
+  .pm-app.is-unavailable .pm-app__placeholder { opacity: 0.65; }
+
+  .pm-app__body {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--as-sp-2);
+    min-width: 0;
+    padding: 0;
+  }
+  .pm-app__label { min-width: 0; }
+  .pm-app__title,
+  .pm-app__summary {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pm-app__title { margin: 0; font-size: var(--as-t-sm); }
+  .pm-app__status-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    color: var(--as-ink-4);
+  }
+  .pm-app__status-dot.is-running { color: var(--as-ok-ink); }
+  .pm-app__status-dot.is-attention { color: var(--as-danger-ink); }
+
+  .pm-app__tooltip {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    gap: var(--as-sp-2);
+    max-width: none;
+    pointer-events: none;
+    box-shadow: var(--as-shadow-popover);
+  }
+  .pm-app__tooltip-path {
+    display: block;
+    font-family: var(--as-font-mono);
+    font-size: var(--as-t-2xs);
+    opacity: 0.72;
+    overflow-wrap: anywhere;
+  }
+  .pm-app__tooltip-description {
+    font-size: var(--as-t-xs);
+    line-height: var(--as-lh-normal);
+  }
+  .pm-app__tooltip-meta {
+    display: grid;
+    gap: 2px;
+    margin: auto 0 0;
+    font-size: var(--as-t-2xs);
+  }
+  .pm-app__tooltip-meta > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--as-sp-1);
+  }
+  .pm-app__tooltip-meta dt { opacity: 0.62; }
+  .pm-app__tooltip-meta dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
+
+  .pm-app--skeleton { display: grid; gap: var(--as-sp-1); }
+  .pm-app__skeleton-media {
+    width: 100%;
+    aspect-ratio: 1;
+    margin-bottom: var(--as-sp-1);
+    border-radius: var(--as-r-md);
   }
 
   /* ─────────────────────────────────────────────────────────────────────────
@@ -849,17 +1017,10 @@
     .pm-desktop-only { display: block; }
     .pm-mobile-only { display: none; }
 
-    .pm-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .pm-app { grid-template-columns: minmax(110px, 0.36fr) minmax(0, 1fr); }
-    /* The body is two short rows now, so `auto` would let the shot collapse into
-     * a ~90px letterbox. A portrait ratio hands the height back to the media,
-     * which is the card's identity — and the card still lands at 149px against
-     * the 325px it took carrying a description and a three-column fact strip. */
-    .pm-app__media {
-      aspect-ratio: 3 / 4;
-      border-bottom: 0;
-      border-right: 1px solid var(--as-rule);
-    }
+    /* Keep the phone tile scale on wide screens instead of returning to the
+     * former large process cards. The small desktop minimum lands close to the
+     * 114px phone tiles while allowing the last row to use available space. */
+    .pm-apps { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 
     .pm-change__grid {
       grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) auto auto;
@@ -882,4 +1043,78 @@
       gap: var(--as-sp-4);
     }
   }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * Processes · lifecycle menu
+ *
+ * A control beside the card, never inside it: the card is a link. The button
+ * is the only chrome on the media area, so it stays small and neutral until
+ * it is needed.
+ * ───────────────────────────────────────────────────────────────────────*/
+@layer pm.screens {
+  .pm-app-shell { position: relative; min-width: 0; }
+  .pm-app__actions {
+    position: absolute;
+    top: var(--as-sp-2);
+    right: var(--as-sp-2);
+    z-index: 2;
+  }
+  .pm-app__actions-btn {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-pill);
+    background: var(--as-canvas);
+    color: var(--as-ink-3);
+    cursor: pointer;
+    transition:
+      border-color var(--as-dur-fast) var(--as-ease-out),
+      background-color var(--as-dur-fast) var(--as-ease-out);
+  }
+  .pm-app__actions-btn:hover,
+  .pm-app__actions-btn:focus-visible,
+  .pm-app__actions-btn[aria-expanded="true"] {
+    border-color: var(--as-line-strong);
+    background: var(--as-hover);
+    color: var(--as-ink-1);
+  }
+  .pm-app__actions-btn svg { width: 14px; height: 14px; }
+  .pm-app__actions-btn .is-spinning { animation: pm-spin 1s linear infinite; }
+  @keyframes pm-spin { to { transform: rotate(360deg); } }
+
+  .pm-app__menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    display: grid;
+    min-width: 12rem;
+    padding: var(--as-sp-1);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-md);
+    background: var(--as-canvas);
+    box-shadow: var(--as-shadow-popover);
+  }
+  .pm-app__menu button {
+    display: block;
+    width: 100%;
+    padding: var(--as-sp-1) var(--as-sp-2);
+    border: 0;
+    border-radius: var(--as-r-sm);
+    background: none;
+    color: var(--as-ink-1);
+    font: inherit;
+    font-size: var(--as-t-sm);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .pm-app__menu button:hover,
+  .pm-app__menu button:focus-visible { background: var(--as-hover); }
+  .pm-app__menu button:disabled { color: var(--as-ink-4); cursor: default; }
+
+  .pm-lifecycle-error { margin-bottom: var(--as-sp-3); }
 }

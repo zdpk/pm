@@ -20,7 +20,7 @@ export interface FrontendApp {
   displayName: string;
   description: string;
   /** Mirrors getNavigationTarget(): null when the process is stale. */
-  open: { kind: "Tailnet" | "Local"; port: string } | null;
+  open: { kind: "Meshnet" | "Local"; port: string } | null;
 }
 
 export const FRONTENDS: FrontendApp[] = [
@@ -28,7 +28,7 @@ export const FRONTENDS: FrontendApp[] = [
     displayName: "Korion Studio",
     description:
       "A private content studio for characters, word art, storybooks and social publishing.",
-    open: { kind: "Tailnet", port: "14311" },
+    open: { kind: "Meshnet", port: "14311" },
     app: {
       workspace: "prod",
       project: "korion",
@@ -39,15 +39,17 @@ export const FRONTENDS: FrontendApp[] = [
       upstream_port: 14311,
       started_at: "Aug 2, 09:14",
       url: "http://127.0.0.1:14311",
-      tailnet_urls: ["https://mac.tail9c1e.ts.net:14311"],
+      meshnet_urls: ["http://mac.nord:14311"],
       status: "running",
+      state: "running",
+      error: null,
     },
   },
   {
     displayName: "Social Manager",
     description:
       "Scheduling, review and publication for the accounts Korion feeds.",
-    open: { kind: "Tailnet", port: "15208" },
+    open: { kind: "Meshnet", port: "15208" },
     app: {
       workspace: "personal",
       project: "social-manager",
@@ -58,8 +60,10 @@ export const FRONTENDS: FrontendApp[] = [
       upstream_port: 15208,
       started_at: "Aug 2, 09:14",
       url: "http://127.0.0.1:15208",
-      tailnet_urls: ["https://mac.tail9c1e.ts.net:15208"],
+      meshnet_urls: ["http://mac.nord:15208"],
       status: "running",
+      state: "running",
+      error: null,
     },
   },
   {
@@ -76,8 +80,10 @@ export const FRONTENDS: FrontendApp[] = [
       upstream_port: 16402,
       started_at: "Aug 2, 10:02",
       url: "http://127.0.0.1:16402",
-      tailnet_urls: [],
+      meshnet_urls: [],
       status: "running",
+      state: "running",
+      error: null,
     },
   },
   {
@@ -95,8 +101,10 @@ export const FRONTENDS: FrontendApp[] = [
       upstream_port: null,
       started_at: "Aug 1, 22:40",
       url: null,
-      tailnet_urls: [],
+      meshnet_urls: [],
       status: "stale",
+      state: "stopped",
+      error: null,
     },
   },
 ];
@@ -112,8 +120,10 @@ export const SUPPORTING: DashboardApp[] = [
     upstream_port: 8080,
     started_at: "Aug 2, 09:12",
     url: "http://127.0.0.1:8080",
-    tailnet_urls: [],
+    meshnet_urls: [],
     status: "running",
+    state: "running",
+    error: null,
   },
   {
     workspace: "prod",
@@ -125,8 +135,10 @@ export const SUPPORTING: DashboardApp[] = [
     upstream_port: 14310,
     started_at: "Aug 2, 09:14",
     url: "http://127.0.0.1:14310",
-    tailnet_urls: [],
+    meshnet_urls: [],
     status: "running",
+    state: "running",
+    error: null,
   },
   {
     workspace: "shared",
@@ -138,8 +150,10 @@ export const SUPPORTING: DashboardApp[] = [
     upstream_port: 19204,
     started_at: "Aug 2, 09:48",
     url: "http://127.0.0.1:19204",
-    tailnet_urls: [],
+    meshnet_urls: [],
     status: "route_mismatch",
+    state: "running",
+    error: null,
   },
   {
     workspace: "prod",
@@ -151,8 +165,10 @@ export const SUPPORTING: DashboardApp[] = [
     upstream_port: null,
     started_at: "Aug 2, 09:15",
     url: null,
-    tailnet_urls: [],
+    meshnet_urls: [],
     status: "route_missing",
+    state: "running",
+    error: null,
   },
 ];
 

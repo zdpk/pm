@@ -419,7 +419,7 @@ describe('Projects dashboard', () => {
 
   it('switches between Projects and Processes without mixing their APIs', async () => {
     const processSnapshot = {
-      schema_version: 2,
+      schema_version: 3,
       apps: [],
       background_count: 0,
       foreground_count: 0,
@@ -440,9 +440,7 @@ describe('Projects dashboard', () => {
     await screen.findByRole('heading', { level: 1, name: 'Projects' })
 
     await user.click(screen.getByRole('link', { name: 'Processes' }))
-    expect(
-      await screen.findByText('No PM processes are running'),
-    ).toBeVisible()
+    expect(await screen.findByText('No applications')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Processes' })).toHaveAttribute(
       'aria-current',
       'page',

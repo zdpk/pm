@@ -40,7 +40,7 @@ The primary user is a developer or small product owner who manages multiple
 local repositories and uses coding agents as part of planning and delivery.
 
 Secondary users are trusted collaborators who can inspect a read-only dashboard
-through the local machine or an explicitly allowed Tailnet hostname.
+through the local machine or an explicitly configured Meshnet hostname.
 
 ## Product Principles
 

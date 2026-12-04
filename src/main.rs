@@ -18,12 +18,15 @@ mod models;
 mod path;
 mod planning;
 mod plugin;
+mod process;
 mod project;
 mod reconcile;
+mod registry_lock;
 mod restore;
 mod routes;
 mod services;
 mod state;
+mod supervisor;
 mod templates;
 #[cfg(test)]
 mod test_support;
@@ -126,7 +129,15 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Run {
             positional,
             command,
-        } => commands::run::run(positional, command),
+            service,
+        } => commands::run::run(positional, command, service),
+        Commands::ServiceChild {
+            workspace,
+            project,
+            service,
+            state,
+            command,
+        } => supervisor::service_child(workspace, project, service, state, command),
         Commands::Completion { shell } => commands::completion::run(shell),
         Commands::History { limit } => commands::history::run(limit),
         Commands::Check => commands::check::run(),

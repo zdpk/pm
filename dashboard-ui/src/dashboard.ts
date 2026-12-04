@@ -1,4 +1,4 @@
-export const DASHBOARD_SCHEMA_VERSION = 2 as const
+export const DASHBOARD_SCHEMA_VERSION = 3 as const
 
 export type ProcessKind =
   | 'frontend'
@@ -11,6 +11,7 @@ export type ProcessKind =
 export type ProcessMode = 'background' | 'foreground'
 
 export type ProcessStatus =
+  | 'queued' | 'starting' | 'stopping' | 'stopped' | 'failed'
   | 'running'
   | 'route_missing'
   | 'route_mismatch'
@@ -18,7 +19,7 @@ export type ProcessStatus =
   | 'not_started'
 
 /** Coarse lifecycle. `status` stays the detailed routing signal. */
-export type ProcessLifecycle = 'running' | 'stopped' | 'never_started'
+export type ProcessLifecycle = 'running' | 'stopped' | 'never_started' | 'queued' | 'starting' | 'stopping' | 'failed'
 
 /**
  * A declared service that has never run has no PID, start time, or mode. Those
@@ -35,7 +36,9 @@ export interface DashboardApp {
   upstream_port: number | null
   started_at: string | null
   url: string | null
-  tailnet_urls: string[]
+  meshnet_urls: string[]
+  /** Why the last start or stop failed. Present only with a failed status. */
+  error: string | null
   status: ProcessStatus
   state: ProcessLifecycle
 }
@@ -48,17 +51,86 @@ export interface DashboardSnapshot {
   attention_count: number
   /** The declaration source could not be read, so declared-only services are missing. */
   degraded: boolean
+  /** `dev.dashboard_lifecycle_controls` is on, so cards may offer start and stop. */
+  lifecycle_controls: boolean
+}
+
+export type LifecycleAction = 'run' | 'stop'
+
+/** `service: null` addresses every service of the project, like `pm run <project>`. */
+export interface LifecycleTarget {
+  workspace: string
+  project: string
+  service: string | null
+}
+
+/**
+ * Browsers never add this header on their own, so its presence proves the
+ * request came from a script on the dashboard's origin: any other origin's
+ * attempt triggers a CORS preflight the daemon does not answer.
+ */
+export const LIFECYCLE_REQUEST_HEADER = 'x-pm-dashboard'
+
+export async function requestLifecycle(
+  target: LifecycleTarget,
+  action: LifecycleAction,
+): Promise<void> {
+  const response = await fetch('/api/lifecycle', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      [LIFECYCLE_REQUEST_HEADER]: 'lifecycle',
+    },
+    body: JSON.stringify({ ...target, action }),
+  })
+  if (!response.ok) {
+    const reason = (await response.text()).trim()
+    throw new Error(reason || `Lifecycle request failed (${response.status}).`)
+  }
+}
+
+export function lifecycleTargetKey(target: LifecycleTarget): string {
+  return `${target.workspace}/${target.project}/${target.service ?? '*'}`
+}
+
+/** Queued, starting or stopping: a request is in flight for this app. */
+export function isProcessTransitioning(status: ProcessStatus): boolean {
+  return status === 'queued' || status === 'starting' || status === 'stopping'
 }
 
 export interface FrontendPresentation {
   displayName: string
   description: string
-  imagePath: string | null
+  faviconPath: string
 }
 
 export interface NavigationTarget {
-  kind: 'Tailnet' | 'Local'
+  kind: 'Meshnet' | 'Local'
   url: string
+}
+
+/**
+ * Where the dashboard is being viewed from. `*.localhost` names resolve to the
+ * viewer's own machine, so a local route only reaches PM's proxy when the
+ * viewer sits at the machine that runs it. Anything else — a Meshnet name, a
+ * LAN address — is a remote viewer, for whom that route is a link to the
+ * wrong machine: their own daemon answers "No pm route for hostname".
+ */
+export type Viewer = 'local' | 'meshnet'
+
+export function detectViewer(hostname: string): Viewer {
+  const host = hostname.toLowerCase()
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '[::1]' ||
+    host === '::1' ||
+    host.endsWith('.localhost')
+  ) {
+    return 'local'
+  }
+  return 'meshnet'
 }
 
 const PROCESS_KINDS = new Set([
@@ -70,21 +142,21 @@ const PROCESS_KINDS = new Set([
 ])
 const PROCESS_MODES = new Set(['background', 'foreground'])
 const PROCESS_STATUSES = new Set([
+  'queued', 'starting', 'stopping', 'stopped', 'failed',
   'running',
   'route_missing',
   'route_mismatch',
   'stale',
   'not_started',
 ])
-const PROCESS_LIFECYCLES = new Set(['running', 'stopped', 'never_started'])
+const PROCESS_LIFECYCLES = new Set(['running', 'stopped', 'never_started', 'queued', 'starting', 'stopping', 'failed'])
 
-const FRONTEND_PRESENTATIONS = new Map<string, Omit<FrontendPresentation, 'displayName'>>([
+const FRONTEND_PRESENTATIONS = new Map<string, Pick<FrontendPresentation, 'description'>>([
   [
     'personal/i-learn/front',
     {
       description:
         'Cloud certification roadmaps, practice, AI tutoring and readiness.',
-      imagePath: '/assets/dashboard/i-learn-card-v2.jpg',
     },
   ],
   [
@@ -92,7 +164,6 @@ const FRONTEND_PRESENTATIONS = new Map<string, Omit<FrontendPresentation, 'displ
     {
       description:
         'Multi-brand publishing operations, account health and delivery queues across connected social channels.',
-      imagePath: '/assets/dashboard/social-manager-card-v2.jpg',
     },
   ],
   [
@@ -100,7 +171,6 @@ const FRONTEND_PRESENTATIONS = new Map<string, Omit<FrontendPresentation, 'displ
     {
       description:
         'Evidence-backed futures flow and bio-pharma research.',
-      imagePath: '/assets/dashboard/stock-analyzer-card-v2.jpg',
     },
   ],
   [
@@ -108,7 +178,6 @@ const FRONTEND_PRESENTATIONS = new Map<string, Omit<FrontendPresentation, 'displ
     {
       description:
         'Visual vocabulary learning across Korean, Japanese and English.',
-      imagePath: '/assets/dashboard/korion-card-v2.jpg',
     },
   ],
   [
@@ -116,7 +185,6 @@ const FRONTEND_PRESENTATIONS = new Map<string, Omit<FrontendPresentation, 'displ
     {
       description:
         'A private content studio for characters, word art, storybooks and social publishing.',
-      imagePath: '/assets/dashboard/korion-studio-card-v2.jpg',
     },
   ],
   [
@@ -124,7 +192,6 @@ const FRONTEND_PRESENTATIONS = new Map<string, Omit<FrontendPresentation, 'displ
     {
       description:
         'Global rankings remixed into editorial cards and short-form stories.',
-      imagePath: '/assets/dashboard/topclass-card-v2.jpg',
     },
   ],
 ])
@@ -132,6 +199,10 @@ const FRONTEND_PRESENTATIONS = new Map<string, Omit<FrontendPresentation, 'displ
 const DISPLAY_NAMES = new Map([
   ['personal/social-manager/front', 'Social Manager'],
   ['prod/korion/studio', 'Korion Studio'],
+  ['prod/korion/front', 'Korion Web'],
+  ['prod/korion/storybook', 'Korion Storybook'],
+  ['prod/korion/wireframe', 'Korion Wireframe'],
+  ['prod/korion/simulator', 'Korion Simulator'],
 ])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -157,7 +228,8 @@ function parseApp(value: unknown, index: number): DashboardApp {
     upstream_port: upstreamPort,
     started_at: startedAt,
     url,
-    tailnet_urls: tailnetUrls,
+    meshnet_urls: meshnetUrls,
+    error: appError,
     status,
     state,
   } = value
@@ -177,14 +249,15 @@ function parseApp(value: unknown, index: number): DashboardApp {
     (upstreamPort !== null && !isNonNegativeInteger(upstreamPort)) ||
     (!startedAtAbsent && typeof startedAt !== 'string') ||
     (url !== null && typeof url !== 'string') ||
-    !Array.isArray(tailnetUrls) ||
-    !tailnetUrls.every((item) => typeof item === 'string') ||
+    !Array.isArray(meshnetUrls) ||
+    !meshnetUrls.every((item) => typeof item === 'string') ||
+    (appError !== undefined && appError !== null && typeof appError !== 'string') ||
     typeof status !== 'string' ||
     !PROCESS_STATUSES.has(status) ||
     typeof state !== 'string' ||
     !PROCESS_LIFECYCLES.has(state)
   ) {
-    throw new Error(`Dashboard app ${index} does not match schema version 2.`)
+    throw new Error(`Dashboard app ${index} does not match schema version 3.`)
   }
 
   return {
@@ -197,7 +270,8 @@ function parseApp(value: unknown, index: number): DashboardApp {
     upstream_port: upstreamPort,
     started_at: startedAtAbsent ? null : (startedAt as string),
     url,
-    tailnet_urls: tailnetUrls,
+    meshnet_urls: meshnetUrls,
+    error: typeof appError === 'string' ? appError : null,
     status: status as ProcessStatus,
     state: state as ProcessLifecycle,
   }
@@ -215,6 +289,7 @@ export function parseDashboardSnapshot(value: unknown): DashboardSnapshot {
     foreground_count: foregroundCount,
     attention_count: attentionCount,
     degraded,
+    lifecycle_controls: lifecycleControls,
   } = value
 
   if (schemaVersion !== DASHBOARD_SCHEMA_VERSION) {
@@ -233,6 +308,9 @@ export function parseDashboardSnapshot(value: unknown): DashboardSnapshot {
   if (degraded !== undefined && typeof degraded !== 'boolean') {
     throw new Error('The dashboard response has an invalid degraded flag.')
   }
+  if (lifecycleControls !== undefined && typeof lifecycleControls !== 'boolean') {
+    throw new Error('The dashboard response has an invalid lifecycle_controls flag.')
+  }
 
   return {
     schema_version: DASHBOARD_SCHEMA_VERSION,
@@ -242,39 +320,58 @@ export function parseDashboardSnapshot(value: unknown): DashboardSnapshot {
     attention_count: attentionCount,
     // Omitted when healthy.
     degraded: degraded === true,
+    // Omitted when off.
+    lifecycle_controls: lifecycleControls === true,
   }
+}
+
+/** Stable card / row identity. Port and PID change; this does not. */
+export function appIdentity(app: DashboardApp): string {
+  return `${app.workspace}/${app.project}/${app.service}`
 }
 
 export function getFrontendPresentation(app: DashboardApp): FrontendPresentation {
-  const identity = `${app.workspace}/${app.project}/${app.service}`
+  const identity = appIdentity(app)
   const presentation = FRONTEND_PRESENTATIONS.get(identity)
 
   return {
-    displayName: DISPLAY_NAMES.get(identity) ?? app.project,
+    displayName: DISPLAY_NAMES.get(identity) ?? (app.service === 'front' || app.service === 'web' ? app.project : `${app.project} · ${app.service}`),
     description:
       presentation?.description ?? 'A frontend application managed by PM.',
-    imagePath: presentation?.imagePath ?? null,
+    faviconPath: `/api/favicon/${[app.workspace, app.project, app.service].map(encodeURIComponent).join('/')}`,
   }
 }
 
-export function getNavigationTarget(app: DashboardApp): NavigationTarget | null {
+export function getNavigationTarget(
+  app: DashboardApp,
+  viewer: Viewer = 'local',
+): NavigationTarget | null {
   // Nothing is listening for either of these, so neither is a link.
-  if (app.status === 'stale' || app.status === 'not_started') {
+  if (!isProcessRunning(app.status)) {
     return null
   }
 
-  const tailnetUrl = app.tailnet_urls[0]
-  if (tailnetUrl) {
-    return { kind: 'Tailnet', url: tailnetUrl }
+  if (viewer === 'local') {
+    return app.url ? { kind: 'Local', url: app.url } : null
   }
-  if (app.url) {
-    return { kind: 'Local', url: app.url }
+  const meshnetUrl = app.meshnet_urls[0]
+  return meshnetUrl ? { kind: 'Meshnet', url: meshnetUrl } : null
+}
+
+/** Explain availability to the viewer opening this card. */
+export function getAccessNote(app: DashboardApp, viewer: Viewer): string {
+  const navigation = getNavigationTarget(app, viewer)
+  if (navigation) {
+    return navigation.kind
   }
-  return null
+  if (viewer === 'meshnet' && isProcessRunning(app.status)) {
+    return 'No Meshnet address · check pm proxy status on the host'
+  }
+  return 'Unavailable'
 }
 
 export function isProcessRunning(status: ProcessStatus): boolean {
-  return status !== 'stale' && status !== 'not_started'
+  return status === 'running' || status === 'route_missing' || status === 'route_mismatch'
 }
 
 /**
@@ -283,6 +380,10 @@ export function isProcessRunning(status: ProcessStatus): boolean {
  * a second grey.
  */
 export function getLifecycleLabel(state: ProcessLifecycle): string {
+  if (state === 'queued') return 'Queued'
+  if (state === 'starting') return 'Starting'
+  if (state === 'stopping') return 'Stopping'
+  if (state === 'failed') return 'Failed'
   if (state === 'running') {
     return 'Running'
   }
@@ -290,6 +391,7 @@ export function getLifecycleLabel(state: ProcessLifecycle): string {
 }
 
 export function getRouteWarning(status: ProcessStatus): string | null {
+  if (status === 'failed') return 'Start or stop failed'
   if (status === 'route_missing') {
     return 'Route missing'
   }

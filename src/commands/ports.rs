@@ -10,6 +10,19 @@ use std::hash::{Hash, Hasher};
 use std::net::TcpListener;
 
 pub fn run(cmd: PortsCommand) -> Result<()> {
+    let _lock = if matches!(
+        &cmd,
+        PortsCommand::List
+            | PortsCommand::Check { .. }
+            | PortsCommand::Shared {
+                postgres: None,
+                redis: None
+            }
+    ) {
+        None
+    } else {
+        Some(crate::registry_lock::RegistryLock::acquire("ports")?)
+    };
     match cmd {
         PortsCommand::List => list(),
         PortsCommand::Assign {
@@ -20,6 +33,11 @@ pub fn run(cmd: PortsCommand) -> Result<()> {
         PortsCommand::Check { project, all } => check(project, all),
         PortsCommand::Repair { project } => repair(project),
         PortsCommand::Release { project, kind } => release(project, kind),
+        PortsCommand::Set {
+            port,
+            project,
+            service,
+        } => set(project, service, port),
         PortsCommand::Lock { project, service } => lock(project, service, true),
         PortsCommand::Unlock { project, service } => lock(project, service, false),
         PortsCommand::Shared { postgres, redis } => shared(postgres, redis),
@@ -290,6 +308,161 @@ fn release(project_name: Option<String>, kinds: Vec<PortKind>) -> Result<()> {
 
     save_ports(&ports)?;
     Ok(())
+}
+
+/// `pm ports set <port> --service <key> [project]` — pin and lock one port.
+///
+/// The number is the user's, so the checks are about what PM knows would break
+/// later: a port another service already holds, a shared-infrastructure port,
+/// or one something is bound to right now (which `pm run` would refuse). A
+/// port outside the kind's range is allowed and noted — an OAuth redirect on
+/// `:3000` is exactly the case this exists for.
+fn set(project_name: Option<String>, service_key: String, port: u16) -> Result<()> {
+    let (workspace, project, path) = resolve_project(project_name)?;
+    let project_key = project_key(&workspace, &project.name);
+    let mut ports = load_ports()?;
+
+    let existing = ports
+        .projects
+        .get(&project_key)
+        .and_then(|p| p.services.get(&service_key))
+        .cloned();
+    let kind = match &existing {
+        Some(service) => service.kind,
+        None => declared_kind(&path, &project.name, &service_key)?,
+    };
+    let notes = check_pin(&ports, &project_key, &service_key, kind, port)?;
+    // The service's own current port is bound by its own process; anything
+    // else bound there is a listener `pm run` will refuse to displace.
+    if existing.as_ref().map(|service| service.port) != Some(port) && !is_port_available(port) {
+        return Err(anyhow!(
+            "{port} is bound on 127.0.0.1 right now; `pm run` refuses to start on an occupied port, so free it or pick another"
+        ));
+    }
+
+    ensure_project_entry(&mut ports, &project_key, &workspace, &project, &path);
+    let entry = ports
+        .projects
+        .get_mut(&project_key)
+        .ok_or_else(|| anyhow!("Port project entry disappeared"))?;
+    entry.services.insert(
+        service_key.clone(),
+        PortService {
+            kind,
+            env: kind.env_key().to_string(),
+            port,
+            locked: true,
+        },
+    );
+    save_ports(&ports)?;
+
+    println!(
+        "{} Pinned {}.{} {}={} {}",
+        "✓".green(),
+        project.name.cyan(),
+        service_key.cyan(),
+        kind.env_key(),
+        port,
+        "(locked)".dimmed()
+    );
+    for note in notes {
+        println!("{} {note}", "!".yellow());
+    }
+    if let Ok(Some(state)) = crate::services::get(&workspace, &project.name, &service_key)
+        && state.phase == crate::services::ServicePhase::Running
+        && state.port != port
+    {
+        println!(
+            "  {}",
+            format!(
+                "running on {} until restarted: pm run {service_key} {}",
+                state.port, project.name
+            )
+            .dimmed()
+        );
+    }
+    Ok(())
+}
+
+/// A service with no allocation yet gets its kind from `.project.yaml`, the
+/// same resolution `pm run` uses, so the pin lands under the right env var.
+fn declared_kind(project_path: &str, project_name: &str, service_key: &str) -> Result<PortKind> {
+    let directory = std::path::PathBuf::from(shellexpand::tilde(project_path).into_owned());
+    let config = crate::project::load_proj_config(&directory).map_err(|error| {
+        anyhow!(
+            "service '{service_key}' has no port allocated for '{project_name}' and .project.yaml could not be read: {error:#}"
+        )
+    })?;
+    let definition = config.services.get(service_key).ok_or_else(|| {
+        let mut declared: Vec<&str> = config.services.keys().map(String::as_str).collect();
+        declared.sort();
+        anyhow!(
+            "service '{service_key}' is neither allocated nor declared for '{project_name}' (declared: {})",
+            if declared.is_empty() { "none".to_string() } else { declared.join(", ") }
+        )
+    })?;
+    Ok(
+        crate::project::resolve_service_defaults(definition, config.framework.as_deref())?
+            .port_kind,
+    )
+}
+
+/// Conflicts PM can see now rather than at the next `pm run`. Returns notes
+/// for things worth saying that are not PM's to forbid.
+fn check_pin(
+    ports: &PortsData,
+    project_key: &str,
+    service_key: &str,
+    kind: PortKind,
+    port: u16,
+) -> Result<Vec<String>> {
+    if port == 0 {
+        return Err(anyhow!("port 0 cannot be pinned"));
+    }
+    if kind.is_shared() {
+        return Err(anyhow!(
+            "{} is a shared kind; use `pm ports shared` to move it",
+            kind.as_str()
+        ));
+    }
+    for (name, shared) in [
+        ("postgres", ports.shared.postgres_port),
+        ("redis", ports.shared.redis_port),
+    ] {
+        if port == shared {
+            return Err(anyhow!("{port} is the shared {name} port"));
+        }
+    }
+    for (other_project, project) in &ports.projects {
+        for (other_service, service) in &project.services {
+            if other_project == project_key && other_service == service_key {
+                continue;
+            }
+            if service.port == port {
+                return Err(anyhow!(
+                    "{port} is already allocated to {other_project}/{other_service}; release or move it first"
+                ));
+            }
+        }
+    }
+
+    let mut notes = Vec::new();
+    if let Some(range) = ports.ranges.get(&kind)
+        && !(range.start..=range.end).contains(&port)
+    {
+        notes.push(format!(
+            "{port} is outside the {} range {}-{}; fine for a pinned port, but `pm ports assign` would never have chosen it",
+            kind.as_str(),
+            range.start,
+            range.end
+        ));
+    }
+    if port < 1024 {
+        notes.push(format!(
+            "{port} is a privileged port; the service must be allowed to bind it"
+        ));
+    }
+    Ok(notes)
 }
 
 fn lock(project_name: Option<String>, service_key: String, locked: bool) -> Result<()> {
@@ -609,5 +782,96 @@ fn print_rows(rows: &[PortRow]) {
             locked,
             row.status
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn allocated(entries: &[(&str, &str, PortKind, u16)]) -> PortsData {
+        let mut ports = PortsData::default();
+        for (project_key, service_key, kind, port) in entries {
+            let (workspace, project) = project_key.split_once('/').unwrap();
+            let entry = ports
+                .projects
+                .entry(project_key.to_string())
+                .or_insert_with(|| PortProject {
+                    workspace: workspace.into(),
+                    project: project.into(),
+                    path: String::new(),
+                    services: HashMap::new(),
+                });
+            entry.services.insert(
+                service_key.to_string(),
+                PortService {
+                    kind: *kind,
+                    env: kind.env_key().into(),
+                    port: *port,
+                    locked: false,
+                },
+            );
+        }
+        ports
+    }
+
+    #[test]
+    fn a_pin_inside_the_range_passes_silently() {
+        let ports = allocated(&[("personal/databank", "front", PortKind::Frontend, 16765)]);
+        let notes = check_pin(
+            &ports,
+            "personal/databank",
+            "learn",
+            PortKind::Frontend,
+            14000,
+        )
+        .unwrap();
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn a_pin_outside_the_range_is_allowed_and_noted() {
+        let ports = allocated(&[]);
+        let notes = check_pin(&ports, "personal/blog", "front", PortKind::Frontend, 3000).unwrap();
+        assert_eq!(notes.len(), 1);
+        assert!(
+            notes[0].contains("outside the frontend range 10000-19999"),
+            "{}",
+            notes[0]
+        );
+        let notes = check_pin(&ports, "personal/blog", "front", PortKind::Frontend, 443).unwrap();
+        assert!(notes.iter().any(|note| note.contains("privileged")));
+    }
+
+    #[test]
+    fn a_port_another_service_holds_is_refused_naming_it() {
+        let ports = allocated(&[("personal/databank", "front", PortKind::Frontend, 16765)]);
+        let error = check_pin(&ports, "personal/blog", "front", PortKind::Frontend, 16765)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("personal/databank/front"), "{error}");
+    }
+
+    #[test]
+    fn re_pinning_a_services_own_port_is_not_a_conflict() {
+        let ports = allocated(&[("personal/databank", "front", PortKind::Frontend, 16765)]);
+        assert!(
+            check_pin(
+                &ports,
+                "personal/databank",
+                "front",
+                PortKind::Frontend,
+                16765
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn shared_ports_and_shared_kinds_are_refused() {
+        let ports = allocated(&[]);
+        assert!(check_pin(&ports, "personal/blog", "back", PortKind::Backend, 5432).is_err());
+        assert!(check_pin(&ports, "personal/blog", "db", PortKind::Database, 25000).is_err());
+        assert!(check_pin(&ports, "personal/blog", "back", PortKind::Backend, 0).is_err());
     }
 }

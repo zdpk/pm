@@ -2,7 +2,7 @@
 //!
 //! ## Architecture
 //!
-//! The CLI writes hostname → upstream-port mappings into
+//! The lifecycle supervisor writes hostname → upstream-port mappings into
 //! `~/.config/pm/routes.json` whenever `pm run` spawns or stops a service.
 //! The daemon (`pm __daemon`) reads this file on every incoming HTTP request
 //! by checking the file's mtime — when it changes, the in-memory route
@@ -13,8 +13,8 @@
 //!
 //! Concurrent CLI processes (`pm run` invoked twice in parallel) may both
 //! attempt to write `routes.json`. We use atomic `rename` from a temp file
-//! to prevent torn writes; an advisory `flock` adds belt-and-suspenders
-//! safety on Unix. Reads are best-effort and tolerant of mid-write states
+//! to prevent torn writes; a stable-inode advisory lock protects the complete
+//! read/modify/write cycle on Unix. Reads are best-effort and tolerant of mid-write states
 //! (the daemon retries on parse error).
 //!
 //! ## File format
@@ -85,8 +85,7 @@ pub fn load_routes() -> Result<RoutesData> {
 
 /// Persist `routes.json` atomically (tmp + rename).
 ///
-/// On Unix, an advisory file lock is taken on the target during the rename
-/// to serialize concurrent writers.
+/// Callers hold the stable routes.lock across read/modify/write.
 pub fn save_routes(data: &RoutesData) -> Result<()> {
     let path = routes_path();
     if let Some(parent) = path.parent() {
@@ -96,13 +95,6 @@ pub fn save_routes(data: &RoutesData) -> Result<()> {
     let tmp_path: PathBuf = path.with_extension("json.tmp");
     let content = serde_json::to_string_pretty(data)?;
     fs::write(&tmp_path, content).with_context(|| format!("writing tmp {}", tmp_path.display()))?;
-
-    {
-        // Best-effort advisory lock on the existing file (or tmp if new).
-        // We do not block on the lock — if the OS rejects, fall through to
-        // rename. The atomic rename itself is the real guarantee.
-        // (No-op when the file does not yet exist.)
-    }
 
     fs::rename(&tmp_path, &path)
         .with_context(|| format!("renaming {} -> {}", tmp_path.display(), path.display()))?;
@@ -135,6 +127,7 @@ pub fn register_service(
     service: &str,
     upstream_port: u16,
 ) -> Result<()> {
+    let _lock = crate::registry_lock::RegistryLock::acquire("routes")?;
     let mut data = load_routes()?;
     let project_key = format!("{workspace}/{project}");
     data.entries
@@ -165,6 +158,7 @@ pub fn register_service(
 /// without a service argument.
 #[allow(dead_code)]
 pub fn unregister_project(workspace: &str, project: &str) -> Result<usize> {
+    let _lock = crate::registry_lock::RegistryLock::acquire("routes")?;
     let mut data = load_routes()?;
     let project_key = format!("{workspace}/{project}");
     let before = data.entries.len();
@@ -180,6 +174,7 @@ pub fn unregister_project(workspace: &str, project: &str) -> Result<usize> {
 /// `pm stop <service>`.
 #[allow(dead_code)]
 pub fn unregister_service(workspace: &str, project: &str, service: &str) -> Result<usize> {
+    let _lock = crate::registry_lock::RegistryLock::acquire("routes")?;
     let mut data = load_routes()?;
     let project_key = format!("{workspace}/{project}");
     let before = data.entries.len();

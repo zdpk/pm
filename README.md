@@ -288,7 +288,22 @@ pm ports check --all
 pm ports repair api
 pm ports lock api --service back
 pm ports release api
+
+# Pin a specific port (and lock it) — for an OAuth redirect URI or a webhook
+# registered elsewhere that must not move
+pm ports set 3000 --service front web
 ```
+
+An allocated port never moves on its own: `pm run` reuses it, and refuses to
+start rather than pick another when something else holds it. `pm ports lock`
+additionally protects it from `pm ports repair` and `pm ports assign --force`.
+When the number itself matters — a provider console already lists
+`http://localhost:3000/auth/callback` — `pm ports set` writes that number and
+locks it in one step. It refuses a port another service holds, a shared
+Postgres/Redis port, or one that is bound right now, and it notes a port
+outside the kind's range rather than refusing it. A service that is running
+keeps its old port until `pm run` restarts it. A Meshnet URL includes the
+assigned port. The local `*.localhost` route is independent of that port.
 
 ### Shared Postgres / Redis
 
@@ -427,6 +442,77 @@ pm db start                   # ensure pm-local-db / pm-local-redis
 pm db stop                    # graceful stop, volumes preserved
 ```
 
+### Latest execution and exclusive groups
+
+Each managed `pm run` replaces the previous execution of that service, including
+an otherwise healthy process. The daemon orders requests at admission and keeps
+only the latest intent for each service or exclusive group. `pm stop` participates
+in the same ordering. Older pending starts are superseded; a failed latest start
+leaves a failed state and does not bring the previous version back.
+
+```yaml
+default_services: [back, storybook]
+services:
+  back:
+    framework: axum
+    dir: api
+  front:
+    framework: nextjs
+    dir: web
+    exclusive_group: screen
+  storybook:
+    framework: vite
+    dir: prototype
+    exclusive_group: screen
+    start_timeout_secs: 120
+```
+
+`pm run` starts `default_services`. Without that setting, it selects all services.
+Selecting more than one member of an exclusive group is an error before anything
+starts. `primary` remains a presentation hint. In the example, starting `front`
+replaces `storybook` while the API remains independent.
+
+```bash
+pm run storybook @prod/korion
+pm run @prod/korion --service storybook -- pnpm dev
+pm stop @prod/korion
+```
+
+The `--service` form uses the declared service directory, allocation, exclusive
+group, and lifecycle for a command override. Invocation environment variables are
+forwarded in memory; overrides are not saved in the service journal. Ordinary
+`pm run project -- <command>` remains a foreground command runner: independent
+builds and tests can run concurrently and are not grouped by executable name.
+
+PM verifies process identity, terminates the complete owned process group, and
+waits for the allocated port to be released before starting a replacement. The
+port is reused; unrelated listeners are not terminated and conflicts do not
+trigger reallocation. The new route is published after the owned group listens
+on that port. This is TCP readiness, not an application-specific health check.
+There is a short interruption during replacement. Stop and failure records are
+retained for diagnosis. When a service's existing allocation has moved, its
+Meshnet listener follows the new runtime port after successful startup.
+
+The mode-0600 `control.sock` is the lifecycle interface; the HTTP dashboard
+remains read-only. `operations.json` stores ordered intents and outcomes without
+command environments. `services.json` stores PID, OS start token, known group
+members, generation and lifecycle phase. After a daemon restart, interrupted
+transitions fail without automatic replay; running instances are retained and
+older instances of explicitly configured exclusive groups are stopped. Records
+whose ownership cannot be verified require attention rather than a guessed kill.
+
+For an adapter that attaches to a server owned by Docker or another supervisor,
+set `external: true`. PM replaces only the adapter process, checks TCP readiness,
+and leaves the external server and port intact on stop. External adapters cannot
+belong to an exclusive group. This is the mode for Social Manager's Compose log
+adapters; it does not transfer container ownership to PM.
+
+**Upgrade:** install the new binary, then restart the PM daemon (`pm proxy stop`
+followed by `pm proxy start`). A newer CLI refuses to submit lifecycle work to an
+older daemon without `control.sock`. Existing application processes survive the
+daemon restart. For old records, adoption requires a matching process start time;
+PID reuse is never treated as proof of ownership.
+
 ### Hostname routing
 
 Services are reachable via `*.localhost` URLs through the proxy on `127.0.0.1:7100`:
@@ -456,8 +542,8 @@ http://pm.localhost:7100/
 
 The configured `dev.proxy_port` replaces `7100`. `http://localhost:7100/` and
 `http://127.0.0.1:7100/` serve the same page. The dashboard shows process and
-route health but intentionally exposes no environment values, credentials,
-logs, or lifecycle controls.
+route health but intentionally exposes no environment values, credentials, or
+logs. Lifecycle controls are off unless configured (below).
 
 The entrance is a shadcn/ui React application compiled from `dashboard-ui/`
 and embedded in the PM binary, so it uses the existing proxy without another
@@ -469,21 +555,23 @@ Detached orchestrator services are labeled **Background**. A legacy
 and is labeled **Foreground**; PM stores the executable name but never command
 arguments. PM uses the registered port kind to render frontend services as
 clickable cards and lists backend, infrastructure, and foreground processes in
-a compact non-navigable section below. A frontend card prefers its matching
-Tailnet URL and falls back to its local route. Known frontend
+a compact non-navigable section below. A frontend card opens its local route on the host
+and its Meshnet URL on a peer. Known frontend
 workspace/project/service identities also show a versioned, embedded flat
 risograph-style illustration and
 a concise product description inside a restrained paper-and-ink editorial
 layout; unknown identities use a neutral fallback visual. Supporting process rows
-do not show navigation addresses. When Tailscale Serve is installed, the
-dashboard reads its current loopback proxy mappings and shows matching Tailnet
-addresses on frontend cards. The page refreshes every five seconds while idle,
-defers refresh while an interactive control has focus, and exposes a pause
-control for longer inspection.
+do not show navigation addresses. The page refreshes every five seconds while idle, defers
+refresh while an interactive control has focus, and exposes a pause control
+for longer inspection.
 
-`pm proxy list` prints the same view in the terminal. It reads the state files
-directly instead of asking the daemon, so it still answers while the daemon is
-down — it says so rather than printing URLs that cannot connect. Only running
+Who is looking decides what a card links to. A `*.localhost` route resolves to
+the viewer's own machine, so it only reaches PM's proxy from the machine that
+runs it. A peer sees an unavailable card for a frontend without an active Meshnet address.
+
+`pm proxy list` prints the same view in the terminal. It reads the service registries
+directly and asks the daemon for active Meshnet listeners. It can still list
+services when the daemon is down. Only running
 apps are listed by default; `--all` (`-a`) adds services that are stopped or
 have never been started:
 
@@ -492,7 +580,7 @@ $ pm proxy list --all
 
   APP                            KIND      PID   PORT   STATUS         URL
   personal/blog/back             backend   —     29202  stopped        —
-  personal/blog/front            frontend  9950  17790  running        https://my-machine.example.ts.net/
+  personal/blog/front            frontend  9950  17790  running        http://m5-air.nord:17790/
   personal/paper/back            backend   —     28581  never started  —
 
   1 running · 1 stopped · 1 never started
@@ -501,27 +589,77 @@ $ pm proxy list --all
 A stopped service reports no PID even though its stale record still holds one,
 because PIDs are reused and the number would no longer identify that service.
 
-PM always binds the dashboard to loopback. To put a trusted Tailnet reverse
-proxy in front of it, allow the machine's exact MagicDNS hostname and expose the
-proxy port with Tailscale Serve:
+#### Access from Meshnet peers
+
+Set the publishing machine's own Meshnet hostname in its PM `config.json`.
+For example, on the Mac reachable as `m5-air.nord`, merge this into `dev`:
 
 ```json
 {
   "dev": {
-    "dashboard_hosts": ["my-machine.example.ts.net"]
+    "meshnet_host": "m5-air.nord"
   }
 }
 ```
 
-```bash
-tailscale serve --bg --https=9443 http://127.0.0.1:7100
+Restart the daemon with `pm proxy stop && pm proxy start`. Existing running
+frontends are picked up automatically. From a peer with incoming Meshnet access,
+open `http://m5-air.nord:7100/` (or the configured `dev.proxy_port`). Run
+`pm proxy list` to see each frontend's URL, such as `http://m5-air.nord:17790/`.
+The port is the same one PM assigns to the service. The application can keep
+listening on `127.0.0.1`. PM forwards HTTP and WebSocket traffic over Meshnet.
+
+Publication applies to managed frontend services, including
+`pm run @workspace/project --service front -- <command>`. Backend services,
+shared infrastructure and plain foreground commands retain their local behavior.
+Meshnet listeners bind to the resolved local Meshnet IP. `pm proxy status`
+reports bind or DNS errors. A wildcard-bound application can occupy the
+Meshnet socket itself. Bind the upstream to loopback to let PM proxy it.
+Remove `meshnet_host` and restart the daemon to disable publication.
+
+This replaces `tailscale_auto_serve` and `pm tailscale`. PM ignores the old
+setting. Existing Tailscale Serve mappings are owned by Tailscale. Update any
+saved HTTPS URLs or OAuth callbacks to match the new HTTP hostname and port.
+
+#### Starting and stopping from the dashboard
+
+With `dev.dashboard_lifecycle_controls` on, every frontend card gets an actions
+button offering *Run* or *Stop* for that service and *Run all* / *Stop all* for
+its project — the same requests `pm run` and `pm stop` make, through the same
+daemon socket, so admission and supersession are identical. The daemon answers
+before the work is done; the card shows *Starting* or *Stopping* from the
+operation ledger and settles on the outcome, with the failure reason in the
+tooltip when there is one. A dashboard-initiated start runs with the daemon's
+own environment, which is the shell that started the daemon.
+
+```json
+{
+  "dev": {
+    "dashboard_lifecycle_controls": true
+  }
+}
 ```
 
-Wildcard Tailnet hosts are not accepted; only exact configured hostnames are
-treated as dashboard requests. Unlike `routes.json`, `dashboard_hosts` is read
-once when the daemon starts, so run `pm proxy stop && pm proxy start` after
-editing it — otherwise the new hostname is still handled as an unknown app route
-and answers `No pm route for hostname '...'`.
+It is off by default because a published dashboard is reachable by every
+authorized Meshnet peer, and controlling services is a wider grant than reading
+their state. When on, `POST /api/lifecycle` accepts only requests that a page
+on another origin cannot forge from the same browser: a JSON body, the custom
+`x-pm-dashboard` header (which forces a CORS preflight the daemon never
+answers), and an `Origin` — when the browser sends one — that is the
+dashboard's own hostname. Anything else is refused with 403, and an unknown
+project or service with 404. `*.localhost` resolves to loopback for every site
+a browser visits, which is why these checks exist at all.
+
+Applications are grouped by workspace with an app count for each group. Running
+apps appear first within their workspace. Application tiles show the service's
+own favicon instead of decorative artwork.
+PM reads homepage `rel="icon"` links and conventional favicon / Next.js metadata
+icon files from the registered service directory (including conventional `web` /
+`frontend` packages for root-level launch adapters), so icons also work for stopped
+services and through Meshnet. Files stay within that directory and are limited
+to 512 KiB; remote or dynamically generated icons are not fetched. Services
+without a local icon show their name's initials. Icon responses refresh after
+60 seconds on a new page load.
 
 Rebuild or verify the embedded dashboard bundle with:
 
@@ -554,6 +692,28 @@ Disable Docker auto-start in `~/.config/pm/config.json`:
 }
 ```
 
+### Next.js dev origins
+
+A Next.js dev server refuses cross-origin requests to `/_next/*` unless the
+origin is listed in `allowedDevOrigins`; Next 16 blocks them outright. Through
+PM a frontend is always reached from an origin that is not its own
+`127.0.0.1:<port>`: its `*.localhost` route, and the Meshnet host once it is
+published. Missing either one shows up as a page whose scripts and HMR socket
+answer 403 — from the very address PM printed. `pm run` checks the service's
+`next.config.*` before starting and warns, naming the hosts to add:
+
+```text
+! prod/ecotable/web: web/next.config.ts allowedDevOrigins lacks web.ecotable.prod.localhost, m5-air.nord — Next blocks HMR and dev assets from those hosts
+```
+
+The required hosts are the service's canonical route hostname and the configured
+`dev.meshnet_host`. The check is textual: it looks for the hosts among
+the file's string literals and accepts `*.suffix` wildcards, so a list built at
+runtime may be warned about even when it is right. The config is looked for in
+the service directory, then as the project's only Next config, then as the one
+whose directory the service's launch script names; a service whose config
+cannot be located is not warned about.
+
 ### Next.js convention: pnpm + Turbopack
 
 For Next.js services, pm enforces:
@@ -567,9 +727,9 @@ For Next.js services, pm enforces:
 
 | Invocation                  | Behavior                                               |
 | --------------------------- | ------------------------------------------------------ |
-| `pm run`                    | All services in current project (orchestrator)         |
+| `pm run`                    | Default services, or all when defaults are absent         |
 | `pm run front`              | Service `front` in current project                     |
-| `pm run myproj`             | All services in project `myproj`                       |
+| `pm run myproj`             | Default services in project `myproj`                       |
 | `pm run back api`           | Service `back` in project `api`                        |
 | `pm run myproj -- cmd...`   | Legacy: arbitrary command (v0.3.0 grammar, preserved)  |
 | `pm run -- cmd...`          | Legacy: arbitrary command in current project           |

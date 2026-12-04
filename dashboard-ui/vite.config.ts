@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { fileURLToPath, URL } from 'node:url'
 
 const EXPECTED_DIST_FILES = [
@@ -24,6 +25,18 @@ export default defineConfig({
             `Embedded dashboard assets changed: expected ${EXPECTED_DIST_FILES.join(', ')}, received ${files.join(', ')}`,
           )
         }
+        // Embedded filenames stay fixed, while URLs change with their contents
+        // so existing immutable browser caches cannot retain a previous UI.
+        const indexPath = `${distPath}/index.html`
+        let html = await readFile(indexPath, 'utf8')
+        for (const name of ['pm-dashboard.js', 'pm-dashboard.css']) {
+          const digest = createHash('sha256')
+            .update(await readFile(`${distPath}/${name}`))
+            .digest('hex').slice(0, 12)
+          html = html.replaceAll(`${name}"`, `${name}?v=${digest}"`)
+        }
+        await writeFile(indexPath, html)
+
       },
     },
   ],

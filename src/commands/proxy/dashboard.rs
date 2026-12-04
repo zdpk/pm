@@ -20,18 +20,13 @@ use bytes::Bytes;
 use http_body_util::Full;
 use hyper::header::{ALLOW, CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE};
 use hyper::{Method, Response, StatusCode};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-use std::io::Read;
-use std::process::{Command, Stdio};
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
 
 pub(super) const HOSTNAME: &str = "pm.localhost";
 
-/// v2 made `pid`, `started_at`, and `mode` optional and added `state`, because
-/// a declared service that has never run has none of the first three.
-const DASHBOARD_SCHEMA_VERSION: u8 = 2;
+/// v3 replaces external Serve mappings with active Meshnet listener URLs.
+const DASHBOARD_SCHEMA_VERSION: u8 = 3;
 /// The dashboard's typography comes from Google Fonts, so the two origins that
 /// serve it are the only third parties this policy admits: `fonts.googleapis.com`
 /// for the stylesheet and `fonts.gstatic.com` for the font files. Without them
@@ -43,8 +38,6 @@ const DASHBOARD_SCHEMA_VERSION: u8 = 2;
 const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; img-src 'self'; script-src 'self'; \
      style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; \
      connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const TAILSCALE_CACHE_TTL: Duration = Duration::from_secs(10);
-const TAILSCALE_COMMAND_TIMEOUT: Duration = Duration::from_millis(500);
 const DASHBOARD_INDEX: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/dashboard-ui/dist/index.html"
@@ -136,6 +129,11 @@ const DASHBOARD_ASSETS: &[DashboardAsset] = &[
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum AppStatus {
+    Queued,
+    Starting,
+    Stopping,
+    Stopped,
+    Failed,
     Running,
     RouteMissing,
     RouteMismatch,
@@ -150,6 +148,10 @@ pub(super) enum AppStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum AppLifecycle {
+    Queued,
+    Starting,
+    Stopping,
+    Failed,
     Running,
     Stopped,
     NeverStarted,
@@ -173,7 +175,10 @@ impl ProcessMode {
 
 impl AppStatus {
     pub(super) fn is_process_running(self) -> bool {
-        !matches!(self, Self::Stale | Self::NotStarted)
+        matches!(
+            self,
+            Self::Running | Self::RouteMissing | Self::RouteMismatch
+        )
     }
 
     fn has_healthy_route(self) -> bool {
@@ -184,7 +189,11 @@ impl AppStatus {
         match self {
             // A routing problem is not a liveness problem: the process is up.
             Self::Running | Self::RouteMissing | Self::RouteMismatch => AppLifecycle::Running,
-            Self::Stale => AppLifecycle::Stopped,
+            Self::Stale | Self::Stopped => AppLifecycle::Stopped,
+            Self::Queued => AppLifecycle::Queued,
+            Self::Starting => AppLifecycle::Starting,
+            Self::Stopping => AppLifecycle::Stopping,
+            Self::Failed => AppLifecycle::Failed,
             Self::NotStarted => AppLifecycle::NeverStarted,
         }
     }
@@ -192,7 +201,10 @@ impl AppStatus {
     /// Nothing is wrong with a service that has simply not been started, so it
     /// must not inflate the attention count the way a stale record does.
     fn needs_attention(self) -> bool {
-        !matches!(self, Self::Running | Self::NotStarted)
+        matches!(
+            self,
+            Self::RouteMissing | Self::RouteMismatch | Self::Stale | Self::Failed
+        )
     }
 }
 
@@ -213,7 +225,11 @@ pub(super) struct DashboardApp {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) started_at: Option<String>,
     pub(super) url: Option<String>,
-    pub(super) tailnet_urls: Vec<String>,
+    pub(super) meshnet_urls: Vec<String>,
+    /// Why the last start or stop failed, from the service record or the
+    /// operation ledger. Present only with a failed status.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) error: Option<String>,
     pub(super) status: AppStatus,
     pub(super) state: AppLifecycle,
 }
@@ -230,6 +246,10 @@ pub(super) struct DashboardSnapshot {
     /// a surface whose whole purpose is telling you what is running.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) degraded: bool,
+    /// `dev.dashboard_lifecycle_controls` is on, so the client may offer
+    /// start and stop. Omitted when off.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(super) lifecycle_controls: bool,
 }
 
 impl Default for DashboardSnapshot {
@@ -241,6 +261,7 @@ impl Default for DashboardSnapshot {
             foreground_count: 0,
             attention_count: 0,
             degraded: false,
+            lifecycle_controls: false,
         }
     }
 }
@@ -250,7 +271,7 @@ struct DashboardSources<'a> {
     services: &'a ServicesData,
     ports: &'a PortsData,
     foreground: &'a ForegroundProcessesData,
-    tailnet_links: &'a HashMap<u16, Vec<String>>,
+    meshnet_links: &'a HashMap<String, String>,
     /// Projects the manifest still manages. `None` disables the membership
     /// filter, which is what the unit-test builders want.
     managed: Option<&'a HashSet<String>>,
@@ -272,6 +293,9 @@ pub(super) async fn response(
     routes: &RoutesData,
     proxy_port: u16,
 ) -> Response<Full<Bytes>> {
+    if path.starts_with("/api/favicon/") {
+        return super::favicon::response(method, path).await;
+    }
     if let Some(asset) = dashboard_asset(path) {
         return dashboard_asset_response(method, asset);
     }
@@ -295,7 +319,17 @@ pub(super) async fn response(
 
     let routes = routes.clone();
     let snapshot = match tokio::task::spawn_blocking(move || {
-        collect_snapshot(&routes, proxy_port, "pm-daemon")
+        let mut snapshot = collect_snapshot(
+            &routes,
+            proxy_port,
+            "pm-daemon",
+            &super::meshnet::status().services,
+        )?;
+        // Read per request so the switch takes effect without a restart.
+        snapshot.lifecycle_controls = crate::config::load_config()
+            .map(|config| config.dev.dashboard_lifecycle_controls)
+            .unwrap_or(false);
+        Ok::<_, anyhow::Error>(snapshot)
     })
     .await
     {
@@ -336,6 +370,7 @@ pub(super) fn collect_snapshot(
     routes: &RoutesData,
     proxy_port: u16,
     log_prefix: &str,
+    meshnet_links: &HashMap<String, String>,
 ) -> anyhow::Result<DashboardSnapshot> {
     let services = services::load().context("loading the PM service registry")?;
     // `ports.json` is now the declaration source, not just a classifier, so a
@@ -372,22 +407,83 @@ pub(super) fn collect_snapshot(
             ForegroundProcessesData::default()
         }
     };
-    let tailnet_links = discover_tailnet_links();
 
-    Ok(build_snapshot_with_extras(
+    let processes = crate::process::LiveProcesses::read();
+    let degraded = ports_degraded || processes.is_err();
+    if let Err(error) = &processes {
+        eprintln!("{log_prefix}: process list unavailable: {error}");
+    }
+    let live = processes.unwrap_or_default();
+    let mut snapshot = build_snapshot_with_extras(
         DashboardSources {
             routes,
             services: &services,
             ports: &ports,
             foreground: &foreground,
-            tailnet_links: &tailnet_links,
+            meshnet_links,
             managed: managed.as_ref(),
-            degraded: ports_degraded,
+            degraded,
         },
         proxy_port,
-        services::pid_alive,
-        foreground_processes::is_running,
-    ))
+        |state| {
+            if state.start_token.is_some() {
+                live.owns_group(state)
+            } else {
+                live.contains(state.pid)
+            }
+        },
+        |process| live.foreground_alive(process),
+    );
+    match crate::supervisor::load_operations() {
+        Ok(ledger) => {
+            for operation in ledger.operations.values() {
+                let identity = format!(
+                    "{}/{}/{}",
+                    operation.workspace, operation.project, operation.service
+                );
+                if ledger.service_generations.get(&identity) != Some(&operation.generation) {
+                    continue;
+                }
+                let status = match operation.status.as_str() {
+                    "queued" => AppStatus::Queued,
+                    "starting" => AppStatus::Starting,
+                    "stopping" => AppStatus::Stopping,
+                    "failed" => AppStatus::Failed,
+                    _ => continue,
+                };
+                if let Some(app) = snapshot.apps.iter_mut().find(|app| {
+                    app.workspace == operation.workspace
+                        && app.project == operation.project
+                        && app.service == operation.service
+                }) {
+                    app.status = status;
+                    app.state = status.lifecycle();
+                    app.error = (status == AppStatus::Failed)
+                        .then(|| operation.error.clone())
+                        .flatten();
+                    app.url = None;
+                    app.meshnet_urls.clear();
+                }
+            }
+            snapshot.background_count = snapshot
+                .apps
+                .iter()
+                .filter(|app| {
+                    app.mode == Some(ProcessMode::Background) && app.status.is_process_running()
+                })
+                .count();
+            snapshot.attention_count = snapshot
+                .apps
+                .iter()
+                .filter(|app| app.status.needs_attention())
+                .count();
+        }
+        Err(error) => {
+            eprintln!("{log_prefix}: lifecycle state: {error}");
+            snapshot.degraded = true;
+        }
+    }
+    Ok(snapshot)
 }
 
 fn dashboard_asset(path: &str) -> Option<DashboardAsset> {
@@ -512,26 +608,26 @@ fn build_snapshot<F>(
     routes: &RoutesData,
     services: &ServicesData,
     proxy_port: u16,
-    is_alive: F,
+    mut is_alive: F,
 ) -> DashboardSnapshot
 where
     F: FnMut(u32) -> bool,
 {
     let ports = PortsData::default();
     let foreground = ForegroundProcessesData::default();
-    let tailnet_links = HashMap::new();
+    let meshnet_links = HashMap::new();
     build_snapshot_with_extras(
         DashboardSources {
             routes,
             services,
             ports: &ports,
             foreground: &foreground,
-            tailnet_links: &tailnet_links,
+            meshnet_links: &meshnet_links,
             managed: None,
             degraded: false,
         },
         proxy_port,
-        is_alive,
+        |state| is_alive(state.pid),
         |_| false,
     )
 }
@@ -543,7 +639,7 @@ fn build_snapshot_with_extras<F, G>(
     mut is_foreground_alive: G,
 ) -> DashboardSnapshot
 where
-    F: FnMut(u32) -> bool,
+    F: FnMut(&services::ServiceState) -> bool,
     G: FnMut(&foreground_processes::ForegroundProcessState) -> bool,
 {
     let DashboardSources {
@@ -551,7 +647,7 @@ where
         services,
         ports,
         foreground,
-        tailnet_links,
+        meshnet_links,
         managed,
         degraded,
     } = sources;
@@ -582,8 +678,15 @@ where
                         .iter()
                         .any(|hostname| route.hostname.eq_ignore_ascii_case(hostname))
             });
-            let alive = is_alive(state.pid);
-            let status = if !alive {
+            let status = if state.phase != crate::services::ServicePhase::Running {
+                match state.phase {
+                    crate::services::ServicePhase::Starting => AppStatus::Starting,
+                    crate::services::ServicePhase::Stopping => AppStatus::Stopping,
+                    crate::services::ServicePhase::Stopped => AppStatus::Stopped,
+                    crate::services::ServicePhase::Failed => AppStatus::Failed,
+                    crate::services::ServicePhase::Running => unreachable!(),
+                }
+            } else if !is_alive(state) {
                 AppStatus::Stale
             } else if preferred.is_some() {
                 AppStatus::Running
@@ -605,15 +708,19 @@ where
                 service: service.clone(),
                 kind: service_kind(ports, project_key, service, state.port),
                 mode: Some(ProcessMode::Background),
-                pid: Some(state.pid),
+                pid: (state.pid > 0).then_some(state.pid),
                 upstream_port: Some(state.port),
                 started_at: Some(state.started_at.format("%Y-%m-%d %H:%M:%S UTC").to_string()),
                 url,
-                tailnet_urls: if alive {
-                    tailnet_links.get(&state.port).cloned().unwrap_or_default()
-                } else {
-                    Vec::new()
-                },
+                meshnet_urls: meshnet_links
+                    .get(&format!("{project_key}/{service}"))
+                    .filter(|_| status.has_healthy_route())
+                    .cloned()
+                    .into_iter()
+                    .collect(),
+                error: (status == AppStatus::Failed)
+                    .then(|| state.error.clone())
+                    .flatten(),
                 status,
                 state: status.lifecycle(),
             });
@@ -648,7 +755,8 @@ where
                 upstream_port: Some(declared.port),
                 started_at: None,
                 url: None,
-                tailnet_urls: Vec::new(),
+                meshnet_urls: Vec::new(),
+                error: None,
                 status: AppStatus::NotStarted,
                 state: AppLifecycle::NeverStarted,
             });
@@ -677,7 +785,8 @@ where
                     .to_string(),
             ),
             url: None,
-            tailnet_urls: Vec::new(),
+            meshnet_urls: Vec::new(),
+            error: None,
             status,
             state: status.lifecycle(),
         });
@@ -721,17 +830,18 @@ where
         foreground_count,
         attention_count,
         degraded,
+        lifecycle_controls: false,
     }
 }
 
-fn load_ports_read_only() -> anyhow::Result<PortsData> {
+pub(super) fn load_ports_read_only() -> anyhow::Result<PortsData> {
     let path = crate::config::ports_path();
     let content =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     serde_json::from_str(&content).with_context(|| format!("parsing {}", path.display()))
 }
 
-fn service_kind(
+pub(super) fn service_kind(
     ports: &PortsData,
     project_key: &str,
     service_key: &str,
@@ -805,154 +915,6 @@ fn public_url(hostname: &str, proxy_port: u16) -> String {
     }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct TailscaleServeStatus {
-    #[serde(default, rename = "Web")]
-    web: HashMap<String, TailscaleWebServer>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct TailscaleWebServer {
-    #[serde(default, rename = "Handlers")]
-    handlers: HashMap<String, TailscaleHandler>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct TailscaleHandler {
-    #[serde(default, rename = "Proxy")]
-    proxy: String,
-}
-
-fn discover_tailnet_links() -> HashMap<u16, Vec<String>> {
-    static CACHE: OnceLock<Mutex<TailnetCache>> = OnceLock::new();
-
-    let cache = CACHE.get_or_init(|| Mutex::new(TailnetCache::default()));
-    let mut cache = cache.lock().unwrap_or_else(|error| error.into_inner());
-    if cache
-        .refreshed_at
-        .is_some_and(|refreshed_at| refreshed_at.elapsed() < TAILSCALE_CACHE_TTL)
-    {
-        return cache.links.clone();
-    }
-
-    cache.links = query_tailnet_links();
-    cache.refreshed_at = Some(Instant::now());
-    cache.links.clone()
-}
-
-#[derive(Debug, Default)]
-struct TailnetCache {
-    refreshed_at: Option<Instant>,
-    links: HashMap<u16, Vec<String>>,
-}
-
-fn query_tailnet_links() -> HashMap<u16, Vec<String>> {
-    const CANDIDATES: &[&str] = &[
-        "tailscale",
-        "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
-    ];
-
-    let status = CANDIDATES
-        .iter()
-        .find_map(|program| tailscale_status(program));
-
-    status
-        .as_ref()
-        .map(tailnet_links_from_status)
-        .unwrap_or_default()
-}
-
-fn tailscale_status(program: &str) -> Option<TailscaleServeStatus> {
-    let mut child = Command::new(program)
-        .args(["serve", "status", "--json"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let mut stdout = child.stdout.take()?;
-    // Drain concurrently: some Tailscale CLI builds do not exit promptly while
-    // their piped status output is waiting for the parent to read it.
-    let output = std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        stdout.read_to_end(&mut bytes).map(|_| bytes)
-    });
-
-    let started_at = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if started_at.elapsed() < TAILSCALE_COMMAND_TIMEOUT => {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            Ok(None) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                let _ = output.join();
-                return None;
-            }
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                let _ = output.join();
-                return None;
-            }
-        }
-    };
-    if !status.success() {
-        let _ = output.join();
-        return None;
-    }
-
-    let stdout = output.join().ok()?.ok()?;
-    serde_json::from_slice(&stdout).ok()
-}
-
-fn tailnet_links_from_status(status: &TailscaleServeStatus) -> HashMap<u16, Vec<String>> {
-    let mut links: HashMap<u16, Vec<String>> = HashMap::new();
-
-    for (authority, server) in &status.web {
-        for (path, handler) in &server.handlers {
-            let Some(port) = loopback_proxy_port(&handler.proxy) else {
-                continue;
-            };
-            let authority = authority.strip_suffix(":443").unwrap_or(authority.as_str());
-            let path = if path.starts_with('/') {
-                path.to_string()
-            } else {
-                format!("/{path}")
-            };
-            links
-                .entry(port)
-                .or_default()
-                .push(format!("https://{authority}{path}"));
-        }
-    }
-
-    for urls in links.values_mut() {
-        urls.sort();
-        urls.dedup();
-    }
-    links
-}
-
-fn loopback_proxy_port(proxy: &str) -> Option<u16> {
-    let remainder = proxy
-        .strip_prefix("http://")
-        .or_else(|| proxy.strip_prefix("https://"))?;
-    let authority = remainder.split('/').next()?;
-
-    if let Some(port) = authority.strip_prefix("[::1]:") {
-        return port.parse().ok();
-    }
-
-    let (host, port) = authority.rsplit_once(':')?;
-    if host != "127.0.0.1" && !host.eq_ignore_ascii_case("localhost") {
-        return None;
-    }
-    port.parse().ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -972,6 +934,7 @@ mod tests {
             started_at: Utc.with_ymd_and_hms(2026, 7, 25, 12, 30, 0).unwrap(),
             log_path: PathBuf::from("/tmp/service.log"),
             dev_cmd: "cargo run".into(),
+            ..Default::default()
         }
     }
 
@@ -1025,15 +988,15 @@ mod tests {
 
     #[test]
     fn dashboard_host_matching_is_exact() {
-        let configured = vec!["m5-air.tail4beb79.ts.net".to_string()];
+        let configured = vec!["m5-air.nord".to_string()];
         assert!(is_dashboard_host("pm.localhost", &configured));
         assert!(is_dashboard_host("PM.LOCALHOST", &configured));
         assert!(is_dashboard_host("localhost", &configured));
         assert!(is_dashboard_host("127.0.0.1", &configured));
-        assert!(is_dashboard_host("M5-AIR.TAIL4BEB79.TS.NET", &configured));
+        assert!(is_dashboard_host("M5-AIR.NORD", &configured));
         assert!(!is_dashboard_host("front.pm.localhost", &configured));
         assert!(!is_dashboard_host("pm.localhost.evil", &configured));
-        assert!(!is_dashboard_host("other.tail4beb79.ts.net", &configured));
+        assert!(!is_dashboard_host("other.nord", &configured));
     }
 
     #[test]
@@ -1152,7 +1115,7 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_shows_background_foreground_and_tailnet_links() {
+    fn snapshot_shows_background_foreground_and_meshnet_links() {
         let services = services(&[("personal/web", "front", state(42, 18_462))]);
         let routes = RoutesData {
             version: ROUTES_SCHEMA_VERSION,
@@ -1175,8 +1138,10 @@ mod tests {
                 start_token: None,
             },
         );
-        let tailnet_links =
-            HashMap::from([(18_462, vec!["https://m5-air.example.ts.net:8443/".into()])]);
+        let meshnet_links = HashMap::from([(
+            "personal/web/front".into(),
+            "http://m5-air.nord:18462/".into(),
+        )]);
         let ports = ports(&[("personal/web", "front", PortKind::Frontend, 18_462)]);
 
         let snapshot = build_snapshot_with_extras(
@@ -1185,7 +1150,7 @@ mod tests {
                 services: &services,
                 ports: &ports,
                 foreground: &foreground,
-                tailnet_links: &tailnet_links,
+                meshnet_links: &meshnet_links,
                 managed: None,
                 degraded: false,
             },
@@ -1200,8 +1165,8 @@ mod tests {
         assert_eq!(snapshot.apps[0].mode, Some(ProcessMode::Background));
         assert_eq!(snapshot.apps[0].kind, Some(PortKind::Frontend));
         assert_eq!(
-            snapshot.apps[0].tailnet_urls,
-            vec!["https://m5-air.example.ts.net:8443/"]
+            snapshot.apps[0].meshnet_urls,
+            vec!["http://m5-air.nord:18462/"]
         );
         assert_eq!(snapshot.apps[1].mode, Some(ProcessMode::Foreground));
         assert_eq!(snapshot.apps[1].kind, None);
@@ -1227,7 +1192,7 @@ mod tests {
                 services: &services,
                 ports: &ports,
                 foreground: &ForegroundProcessesData::default(),
-                tailnet_links: &HashMap::new(),
+                meshnet_links: &HashMap::new(),
                 managed: None,
                 degraded: false,
             },
@@ -1246,35 +1211,6 @@ mod tests {
         assert_eq!(kind_for("web"), Some(PortKind::Frontend));
         assert_eq!(kind_for("front"), Some(PortKind::Backend));
         assert_eq!(kind_for("client"), None);
-    }
-
-    #[test]
-    fn parses_tailscale_serve_links_by_loopback_port() {
-        let status: TailscaleServeStatus = serde_json::from_value(serde_json::json!({
-            "Web": {
-                "m5-air.example.ts.net:443": {
-                    "Handlers": {
-                        "/": {"Proxy": "http://127.0.0.1:18368"}
-                    }
-                },
-                "m5-air.example.ts.net:8443": {
-                    "Handlers": {
-                        "/learn": {"Proxy": "http://localhost:18462"},
-                        "/ignored": {"Proxy": "http://10.0.0.1:3000"}
-                    }
-                }
-            }
-        }))
-        .unwrap();
-
-        let links = tailnet_links_from_status(&status);
-        assert_eq!(links[&18_368], vec!["https://m5-air.example.ts.net/"]);
-        assert_eq!(
-            links[&18_462],
-            vec!["https://m5-air.example.ts.net:8443/learn"]
-        );
-        assert!(!links.contains_key(&3000));
-        assert_eq!(loopback_proxy_port("http://[::1]:7100"), Some(7100));
     }
 
     #[tokio::test]
@@ -1464,7 +1400,7 @@ mod tests {
                 services: &services,
                 ports: &ports,
                 foreground: &ForegroundProcessesData::default(),
-                tailnet_links: &HashMap::new(),
+                meshnet_links: &HashMap::new(),
                 managed: None,
                 degraded: false,
             },
@@ -1504,7 +1440,7 @@ mod tests {
                 services: &ServicesData::default(),
                 ports: &ports,
                 foreground: &ForegroundProcessesData::default(),
-                tailnet_links: &HashMap::new(),
+                meshnet_links: &HashMap::new(),
                 managed: None,
                 degraded: false,
             },
@@ -1540,7 +1476,7 @@ mod tests {
                 services: &services(&[]),
                 ports: &ports,
                 foreground: &ForegroundProcessesData::default(),
-                tailnet_links: &HashMap::new(),
+                meshnet_links: &HashMap::new(),
                 managed: None,
                 degraded: false,
             },
@@ -1563,7 +1499,7 @@ mod tests {
                 services: &services,
                 ports: &PortsData::default(),
                 foreground: &ForegroundProcessesData::default(),
-                tailnet_links: &HashMap::new(),
+                meshnet_links: &HashMap::new(),
                 managed: None,
                 degraded: false,
             },
@@ -1588,7 +1524,7 @@ mod tests {
                 services: &services,
                 ports: &ports,
                 foreground: &ForegroundProcessesData::default(),
-                tailnet_links: &HashMap::new(),
+                meshnet_links: &HashMap::new(),
                 managed: None,
                 degraded: false,
             },
@@ -1615,7 +1551,7 @@ mod tests {
                 services: &ServicesData::default(),
                 ports: &ports,
                 foreground: &ForegroundProcessesData::default(),
-                tailnet_links: &HashMap::new(),
+                meshnet_links: &HashMap::new(),
                 managed: Some(&managed),
                 degraded: false,
             },
@@ -1643,7 +1579,8 @@ mod tests {
                     upstream_port: Some(17_790),
                     started_at: Some("2026-07-25 12:30:00 UTC".into()),
                     url: Some("http://front.social-manager.personal.localhost:7100/".into()),
-                    tailnet_urls: vec!["https://m5-air.tail4beb79.ts.net:14443/".into()],
+                    meshnet_urls: vec!["http://m5-air.nord:17790/".into()],
+                    error: None,
                     status: AppStatus::Running,
                     state: AppLifecycle::Running,
                 },
@@ -1657,7 +1594,8 @@ mod tests {
                     upstream_port: None,
                     started_at: Some("2026-07-25 12:31:00 UTC".into()),
                     url: None,
-                    tailnet_urls: Vec::new(),
+                    meshnet_urls: Vec::new(),
+                    error: None,
                     status: AppStatus::Stale,
                     state: AppLifecycle::Stopped,
                 },
@@ -1666,6 +1604,7 @@ mod tests {
             foreground_count: 0,
             attention_count: 1,
             degraded: false,
+            lifecycle_controls: false,
         };
 
         let get = dashboard_api_response(&Method::GET, &snapshot);
@@ -1679,7 +1618,7 @@ mod tests {
         let body = get.into_body().collect().await.unwrap().to_bytes();
         let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
 
-        assert_eq!(value["schema_version"], 2);
+        assert_eq!(value["schema_version"], 3);
         assert_eq!(value["background_count"], 1);
         assert_eq!(value["foreground_count"], 0);
         assert_eq!(value["attention_count"], 1);
@@ -1721,7 +1660,7 @@ mod tests {
                 "upstream_port",
                 "started_at",
                 "url",
-                "tailnet_urls",
+                "meshnet_urls",
                 "status",
                 "state",
             ]
@@ -1732,10 +1671,7 @@ mod tests {
         assert_eq!(app["mode"], "background");
         assert_eq!(app["status"], "running");
         assert_eq!(app["state"], "running");
-        assert_eq!(
-            app["tailnet_urls"][0],
-            "https://m5-air.tail4beb79.ts.net:14443/"
-        );
+        assert_eq!(app["meshnet_urls"][0], "http://m5-air.nord:17790/");
         assert_eq!(value["apps"][1]["kind"], serde_json::Value::Null);
         assert_eq!(value["apps"][1]["mode"], "foreground");
         assert_eq!(value["apps"][1]["status"], "stale");

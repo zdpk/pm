@@ -40,6 +40,8 @@ pub struct StatusBody {
     pub proxy_port: u16,
     pub control_port: u16,
     pub routes_count: usize,
+    #[serde(default)]
+    pub meshnet: super::meshnet::Status,
 }
 
 pub async fn serve(port: u16, shutdown: Arc<Notify>) -> Result<()> {
@@ -112,6 +114,7 @@ fn build_status(started_at: Instant) -> Result<StatusBody> {
         proxy_port: config.dev.proxy_port,
         control_port: config.dev.control_port,
         routes_count: routes.entries.len(),
+        meshnet: super::meshnet::status(),
     })
 }
 
@@ -134,13 +137,13 @@ fn text(status: StatusCode, msg: &str) -> Response<Full<Bytes>> {
 
 // ── Sync client used by the regular CLI ──
 
-/// Quick liveness check: `GET /health` on the control port. Returns true
-/// when the response is 200. Uses a blocking 1s connect timeout so the
-/// caller (e.g. `daemon::ensure_running`) does not stall.
-pub fn ping() -> Result<bool> {
-    let config = load_config().ok();
-    let port = config.map(|c| c.dev.control_port).unwrap_or(7101);
-    blocking_get(port, "/health").map(|s| s == StatusCode::OK)
+pub fn health_pid() -> Result<u32> {
+    let body = blocking_get_body(load_config()?.dev.control_port, "/health")?;
+    let value: serde_json::Value = serde_json::from_slice(&body)?;
+    let pid = value["pid"]
+        .as_u64()
+        .context("health response has no PID")?;
+    Ok(u32::try_from(pid)?)
 }
 
 pub fn fetch_status() -> Result<StatusBody> {
@@ -165,26 +168,7 @@ pub fn send_stop() -> Result<()> {
 // with a short timeout. Sufficient for control-plane interactions.
 
 use std::io::{Read, Write};
-use std::net::{Shutdown, TcpStream};
-
-fn blocking_get(port: u16, path: &str) -> Result<StatusCode> {
-    let mut stream = match TcpStream::connect_timeout(
-        &format!("127.0.0.1:{port}").parse()?,
-        Duration::from_millis(500),
-    ) {
-        Ok(s) => s,
-        Err(_) => return Ok(StatusCode::SERVICE_UNAVAILABLE),
-    };
-    stream.set_read_timeout(Some(Duration::from_millis(500)))?;
-    stream.set_write_timeout(Some(Duration::from_millis(500)))?;
-
-    let req = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
-    stream.write_all(req.as_bytes())?;
-    let mut buf = Vec::with_capacity(256);
-    let _ = stream.read_to_end(&mut buf);
-    let _ = stream.shutdown(Shutdown::Both);
-    Ok(parse_status(&buf).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR))
-}
+use std::net::TcpStream;
 
 fn blocking_get_body(port: u16, path: &str) -> Result<Vec<u8>> {
     let mut stream = TcpStream::connect_timeout(
@@ -249,6 +233,12 @@ pub fn cmd_status() -> Result<()> {
                 println!("  uptime:       {}s", s.uptime_sec);
                 println!("  proxy:        http://127.0.0.1:{}", s.proxy_port);
                 println!("  dashboard:    {}", super::dashboard_url(s.proxy_port));
+                if let Some(url) = &s.meshnet.dashboard {
+                    println!("  meshnet:      {url}");
+                }
+                for error in &s.meshnet.errors {
+                    println!("  meshnet:      {error}");
+                }
                 println!("  control:      http://127.0.0.1:{}", s.control_port);
                 println!("  routes:       {}", s.routes_count);
                 Ok(())
@@ -267,28 +257,30 @@ pub fn cmd_status() -> Result<()> {
 }
 
 pub fn cmd_stop() -> Result<()> {
-    if daemon::check_alive()?.is_none() {
+    let Some(pid) = daemon::check_alive()? else {
         println!("{} daemon: not running", "—".dimmed());
         return Ok(());
-    }
+    };
     send_stop()?;
-    // Wait briefly for the pid file to disappear, indicating clean exit.
     let start = Instant::now();
-    while start.elapsed() < Duration::from_millis(2000) {
+    while start.elapsed() < Duration::from_secs(6) {
         if !daemon_pid_path().exists() {
+            println!("{} daemon stopped", "✓".green());
+            return Ok(());
+        }
+        if !crate::services::pid_alive(pid) {
+            if fs::read_to_string(daemon_pid_path())
+                .ok()
+                .is_some_and(|value| value.trim() == pid.to_string())
+            {
+                fs::remove_file(daemon_pid_path())?;
+            }
             println!("{} daemon stopped", "✓".green());
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    // If the pid file is still present, force-clean: the daemon may have
-    // crashed mid-shutdown.
-    let _ = fs::remove_file(daemon_pid_path());
-    println!(
-        "{} daemon stop request sent (pid file cleared after timeout)",
-        "!".yellow()
-    );
-    Ok(())
+    anyhow::bail!("daemon pid {pid} is still shutting down; its PID record was retained")
 }
 
 #[cfg(test)]

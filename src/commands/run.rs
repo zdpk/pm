@@ -33,7 +33,27 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::Command;
 
-pub fn run(positional: Vec<String>, command: Vec<String>) -> Result<()> {
+pub fn run(
+    positional: Vec<String>,
+    command: Vec<String>,
+    managed_service: Option<String>,
+) -> Result<()> {
+    anyhow::ensure!(positional.len() <= 2, "expected a service and/or project");
+    if let Some(service) = managed_service {
+        anyhow::ensure!(
+            positional.len() <= 1,
+            "with --service, pass only the project as a positional argument"
+        );
+        let (workspace, project, _) = resolve_project(positional.into_iter().next())?;
+        return crate::supervisor::submit(crate::supervisor::Request {
+            environment: std::env::vars().collect(),
+            workspace,
+            project: project.name,
+            service: Some(service),
+            action: crate::supervisor::Action::Run,
+            command,
+        });
+    }
     // Legacy mode: presence of `--` (i.e. `command` is non-empty) takes
     // precedence over orchestrator semantics. This guarantees v0.3.0
     // grammar continues to work unchanged.
@@ -60,14 +80,37 @@ pub fn run(positional: Vec<String>, command: Vec<String>) -> Result<()> {
     // Decide which services to start.
     let services_map = services.unwrap();
     let target_service = first_service_token(&positional, services_map);
+    anyhow::ensure!(
+        positional.len() < 2 || services_map.contains_key(&positional[0]),
+        "service '{}' is not defined",
+        positional[0]
+    );
 
-    crate::commands::orchestrator::start(
-        &workspace,
-        &project,
-        &project_dir,
+    // Validate before starting a daemon or touching running services.
+    let picked = crate::commands::orchestrator::pick_services(
         proj_config.as_ref().unwrap(),
         target_service.as_deref(),
-    )
+    )?;
+    // A Next dev server that is not told about the hosts PM reaches it from
+    // blocks their HMR and asset requests, so say so before the browser does.
+    let meshnet_hosts = crate::config::load_config()
+        .map(|config| config.dev.meshnet_host.into_iter().collect::<Vec<_>>())
+        .unwrap_or_default();
+    crate::commands::dev_origins::warn(
+        &workspace,
+        &project.name,
+        &project_dir,
+        &picked,
+        &meshnet_hosts,
+    );
+    crate::supervisor::submit(crate::supervisor::Request {
+        environment: std::env::vars().collect(),
+        workspace,
+        project: project.name,
+        service: target_service,
+        action: crate::supervisor::Action::Run,
+        command: vec![],
+    })
 }
 
 // ── Legacy v0.3.0 mode ──
@@ -168,7 +211,15 @@ fn resolve_project_from_positional(positional: &[String]) -> Result<(String, Pro
     // the token as a service hint).
     match resolve_project(Some(positional[0].clone())) {
         Ok(t) => Ok(t),
-        Err(_) => resolve_project(None),
+        Err(error) => {
+            let current = resolve_project(None)?;
+            let config = proj::load_proj_config(&current.2)?;
+            if config.services.contains_key(&positional[0]) {
+                Ok(current)
+            } else {
+                Err(error)
+            }
+        }
     }
 }
 

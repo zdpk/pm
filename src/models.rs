@@ -59,9 +59,19 @@ pub struct DevConfig {
     pub redis_image: String,
 
     /// Additional exact hostnames that may serve the read-only dashboard.
-    /// Intended for trusted loopback reverse proxies such as Tailscale Serve.
+    /// Intended for trusted loopback reverse proxies with an explicit Host allowlist.
     #[serde(default)]
     pub dashboard_hosts: Vec<String>,
+
+    /// Local Meshnet DNS name for the dashboard and managed frontends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meshnet_host: Option<String>,
+
+    /// Let the dashboard start and stop services. Off by default: once the
+    /// dashboard is published, every device on the mesh can open it, and
+    /// controlling services is a wider grant than reading their state.
+    #[serde(default)]
+    pub dashboard_lifecycle_controls: bool,
 }
 
 fn default_auto_start_docker() -> bool {
@@ -93,6 +103,8 @@ impl Default for DevConfig {
             postgres_image: default_postgres_image(),
             redis_image: default_redis_image(),
             dashboard_hosts: Vec::new(),
+            meshnet_host: None,
+            dashboard_lifecycle_controls: false,
         }
     }
 }

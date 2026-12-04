@@ -746,7 +746,7 @@ The first portfolio release needs no new machine-local config or port. It reuses
 {
   "dev": {
     "proxy_port": 7100,
-    "dashboard_hosts": ["optional-exact-host.example.ts.net"]
+    "meshnet_host": "m5-air.nord"
   }
 }
 ```
@@ -777,7 +777,7 @@ PM port allocation policy before starting.
 ## Security and Privacy
 
 Loopback is not authentication. Other local processes may connect, and an exact
-configured Tailnet hostname may forward the dashboard.
+configured Meshnet hostname serves the dashboard on the same proxy port.
 
 Version 1 therefore:
 

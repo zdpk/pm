@@ -111,7 +111,7 @@ http://127.0.0.1:<proxy_port>/       # 편의 alias
 `foreground-processes.json`의 실행 중인 `pm run --` child를 Foreground로
 표시하고 `ports.json`의 port kind로 frontend와 나머지 process를 구분하며,
 `routes.json`에서 로컬 URL을 결합합니다. frontend는 카드 전체가 링크이며
-Tailnet URL이 있으면 이를 우선하고, 없으면 로컬 URL로 이동합니다. 알려진
+로컬 대시보드에서는 로컬 URL을, 다른 노드에서는 Meshnet URL을 엽니다. 알려진
 frontend workspace/project/service 조합은 버전이 고정된 평면 리소그래프
 스타일의 내장 일러스트와 한 줄 제품 설명을 종이·잉크 기반의 절제된 editorial
 layout으로 함께
@@ -126,11 +126,10 @@ stopped 상태로 표시합니다. 페이지는 idle 상태에서 5초마다 갱
 interactive control에 focus가 있으면 갱신을 미루며, 사용자가 자동 갱신을
 pause/resume할 수 있어야 합니다.
 
-Tailscale Serve가 설치되어 있으면 현재 loopback proxy mapping을 읽어
-service port와 일치하는 Tailnet URL을 함께 표시하며 frontend 카드의 우선
-이동 주소로 사용합니다. PM proxy는 계속
-loopback에만 bind하며, `dev.dashboard_hosts`에 등록한 정확한 hostname만
-Tailscale 같은 로컬 reverse proxy를 통한 dashboard Host로 허용합니다.
+`dev.meshnet_host`에 이 장비의 Meshnet 이름을 설정하면 다른 노드에서
+`http://m5-air.nord:<proxy_port>/`로 대시보드를 열 수 있습니다. 실행 중인 관리형
+frontend는 같은 호스트의 PM 할당 포트로 접속합니다. PM은 해당 Meshnet IP에만
+추가로 바인딩하고 요청을 로컬 upstream으로 전달합니다.
 
 대시보드는 조회 전용입니다. 앱 시작·중지·재시작, route 변경, shell 실행을
 제공하지 않으며 환경변수, credential, 로그 내용이나 foreground command

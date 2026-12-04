@@ -14,6 +14,9 @@ use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjConfig {
+    /// Services selected by an unqualified `pm run`. Empty preserves all-services behavior.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub default_services: Vec<String>,
     pub language: String,
 
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -39,6 +42,14 @@ pub struct ProjConfig {
 /// (or service-level) `framework` via [`resolve_service_defaults`].
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ServiceDef {
+    /// Attach to an externally managed server; PM owns only the adapter process.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub external: bool,
+    /// Services in this project sharing a group replace one another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exclusive_group: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_timeout_secs: Option<u64>,
     /// Working directory relative to project root. Defaults to `.`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dir: Option<String>,
@@ -625,6 +636,7 @@ mod tests {
     fn test_save_and_load_proj_config() {
         let dir = TempDir::new().unwrap();
         let config = ProjConfig {
+            default_services: Vec::new(),
             language: "rust".to_string(),
             framework: Some("axum".to_string()),
             config_version: "abc1234".to_string(),
@@ -644,6 +656,7 @@ mod tests {
     fn test_save_proj_config_no_framework() {
         let dir = TempDir::new().unwrap();
         let config = ProjConfig {
+            default_services: Vec::new(),
             language: "c".to_string(),
             framework: None,
             config_version: "def5678".to_string(),
@@ -1288,6 +1301,7 @@ mod tests {
         setup_config_repo(dir.path());
 
         let config = ProjConfig {
+            default_services: Vec::new(),
             language: "rust".to_string(),
             framework: Some("axum".to_string()),
             config_version: String::new(),
@@ -1333,6 +1347,7 @@ mod tests {
         fs::write(project.path().join(".gitignore"), "*.log\n").unwrap();
 
         let config = ProjConfig {
+            default_services: Vec::new(),
             language: "rust".to_string(),
             framework: Some("axum".to_string()),
             config_version: String::new(),
@@ -1376,6 +1391,7 @@ mod tests {
 
         // Simulate initial init
         let config = ProjConfig {
+            default_services: Vec::new(),
             language: "rust".to_string(),
             framework: Some("axum".to_string()),
             config_version: String::new(),

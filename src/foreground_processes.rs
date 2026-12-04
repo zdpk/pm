@@ -90,6 +90,7 @@ pub fn is_running(process: &ForegroundProcessState) -> bool {
 
 pub fn process_start_token(pid: u32) -> Option<String> {
     let output = std::process::Command::new("ps")
+        .env("LC_ALL", "C")
         .args(["-p", &pid.to_string(), "-o", "lstart="])
         .output()
         .ok()?;

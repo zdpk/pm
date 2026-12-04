@@ -264,7 +264,7 @@ const C04: Board = {
   body: `
     ${cap("default · unavailable · no artwork")}
     <div style="display:grid;gap:var(--as-sp-3)">
-      <a class="pm-app" href="#" title="Open via Tailnet" style="grid-template-columns:minmax(0,0.45fr) minmax(0,1fr)">
+      <a class="pm-app" href="#" title="Open via Meshnet" style="grid-template-columns:minmax(0,0.45fr) minmax(0,1fr)">
         <div class="pm-app__media" style="aspect-ratio:3/4;border-bottom:0;border-right:1px solid var(--as-rule)">
           <img src="../assets/korion-studio.jpg" alt="" width="640" height="480">
         </div>

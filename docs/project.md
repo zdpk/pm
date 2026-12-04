@@ -141,6 +141,7 @@ services:
 | `framework` | Framework ID (axum, clap, nextjs, etc.) or omitted |
 | `config_version` | Seven-character Git HEAD when the source is inside a Git repository; `bundled` for a standalone bundled tree |
 | `includes` | Selected extras: ci, docker, hooks |
+| `default_services` | Optional service ID list selected by bare `pm run`; absent selects all |
 | `services` | Optional map of service IDs to typed service definitions used by orchestrator-mode `pm run` |
 
 Each service supports:
@@ -152,6 +153,9 @@ Each service supports:
 | `port_kind` | no | `frontend`, `backend`, or `infra`; inferred from a known framework when omitted |
 | `framework` | no | Service-level framework override; otherwise uses the project framework |
 | `language` | no | Service-level language override used by the planning portfolio; otherwise uses the project language |
+| `exclusive_group` | no | Project-local group whose members replace one another; at most one selected member |
+| `start_timeout_secs` | no | TCP readiness timeout, default 120 seconds |
+| `external` | no | Attach to an externally managed listener; PM owns only the adapter process, default false |
 | `primary` | no | Typed presentation hint for the primary service; omitted when no preference is recorded |
 | `path` | no | Reserved for a later path-routing phase; currently parsed but ignored |
 

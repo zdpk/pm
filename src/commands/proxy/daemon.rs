@@ -15,32 +15,40 @@ use std::fs;
 use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
 
-const READY_TIMEOUT_MS: u64 = 5000;
+// Recovery checks the process groups of existing services before opening the
+// lifecycle socket. A busy workspace can take tens of seconds to recover.
+const READY_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// Ensure the daemon is running. Spawns one if not. Returns the PID.
 ///
 /// Used by `pm run` (orchestrator mode) and `pm proxy start` (without
 /// `--foreground`).
 pub fn ensure_running() -> Result<u32> {
+    let _start = crate::registry_lock::RegistryLock::acquire("daemon-start")?;
     if let Some(pid) = check_alive()? {
         return Ok(pid);
     }
-    spawn_detached()?;
-    wait_until_ready(Duration::from_millis(READY_TIMEOUT_MS))?;
-    let pid = check_alive()?.context("daemon failed to start within the readiness window")?;
-    Ok(pid)
+    let mut child = spawn_detached()?;
+    wait_until_ready(&mut child, READY_TIMEOUT)?;
+    Ok(child.id())
 }
 
 /// Foreground entrypoint: blocks until the daemon exits.
 pub fn run_foreground() -> Result<()> {
+    let _owner = crate::registry_lock::RegistryLock::try_acquire("daemon-owner")?;
     write_pid_file(std::process::id())?;
     let result = run_inner();
-    let _ = fs::remove_file(daemon_pid_path());
+    if fs::read_to_string(daemon_pid_path())
+        .ok()
+        .is_some_and(|pid| pid.trim() == std::process::id().to_string())
+    {
+        let _ = fs::remove_file(daemon_pid_path());
+    }
     result
 }
 
@@ -48,7 +56,15 @@ fn run_inner() -> Result<()> {
     let config = load_config()?;
     let proxy_port = config.dev.proxy_port;
     let control_port = config.dev.control_port;
-    let dashboard_hosts = config.dev.dashboard_hosts;
+    let mut dashboard_hosts = config.dev.dashboard_hosts.clone();
+    dashboard_hosts.extend(
+        config
+            .dev
+            .meshnet_host
+            .iter()
+            .filter(|h| super::meshnet::valid_host(h))
+            .cloned(),
+    );
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -56,10 +72,13 @@ fn run_inner() -> Result<()> {
 
     runtime.block_on(async move {
         let shutdown = Arc::new(Notify::new());
+        let _meshnet = super::meshnet::start(config.dev);
         let proxy_task = reverse::serve(proxy_port, dashboard_hosts, shutdown.clone());
         let control_task = control::serve(control_port, shutdown.clone());
+        let lifecycle_task = crate::supervisor::serve(shutdown.clone());
 
         tokio::select! {
+            r = lifecycle_task => r?,
             r = proxy_task   => r?,
             r = control_task => r?,
             _ = wait_for_signal(shutdown.clone()) => {
@@ -104,10 +123,10 @@ pub fn check_alive() -> Result<Option<u32>> {
         return Ok(None);
     }
 
-    if !control::ping().unwrap_or(false) {
-        // Process exists but daemon isn't responding — treat as dead.
-        let _ = fs::remove_file(&pid_path);
-        return Ok(None);
+    if control::health_pid().ok() != Some(pid) {
+        anyhow::bail!(
+            "daemon pid {pid} is alive but its control plane is unavailable or has a different identity; refusing to launch another daemon"
+        );
     }
 
     Ok(Some(pid))
@@ -131,7 +150,7 @@ fn write_pid_file(pid: u32) -> Result<()> {
 /// Spawn the daemon as a detached child process: same binary, `__daemon`
 /// subcommand, no inherited stdio. The new process becomes its own session
 /// leader (`setsid`), so a parent shell exit does not propagate SIGHUP.
-fn spawn_detached() -> Result<()> {
+fn spawn_detached() -> Result<Child> {
     let exe = std::env::current_exe().context("locating current exe")?;
     let log_path = open_daemon_log()?;
     let log_file_for_stdout = std::fs::OpenOptions::new()
@@ -156,8 +175,7 @@ fn spawn_detached() -> Result<()> {
             Ok(())
         });
     }
-    cmd.spawn().context("spawning daemon")?;
-    Ok(())
+    cmd.spawn().context("spawning daemon")
 }
 
 fn open_daemon_log() -> Result<PathBuf> {
@@ -167,11 +185,19 @@ fn open_daemon_log() -> Result<PathBuf> {
     Ok(path)
 }
 
-fn wait_until_ready(timeout: Duration) -> Result<()> {
+fn wait_until_ready(child: &mut Child, timeout: Duration) -> Result<()> {
     let start = std::time::Instant::now();
     let mut delay_ms = 25;
     while start.elapsed() < timeout {
-        if control::ping().unwrap_or(false) {
+        if let Some(status) = child.try_wait()? {
+            anyhow::bail!(
+                "daemon exited during startup ({status}); see {}",
+                logs_dir().join("daemon.log").display()
+            );
+        }
+        if config_dir().join("control.sock").exists()
+            && control::health_pid().ok() == Some(child.id())
+        {
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(delay_ms));

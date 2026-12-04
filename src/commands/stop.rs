@@ -1,98 +1,62 @@
-//! `pm stop [service] [project]` — terminate spawned services.
-//!
-//! Sends SIGTERM to the recorded PID(s) and removes the corresponding
-//! entries from `services.json` and `routes.json`. If the service is
-//! already gone, treats the operation as a successful no-op.
-
-use crate::commands::run::resolve_project;
-use crate::routes;
-use crate::services as svc_state;
+//! CLI sends lifecycle requests to the single owner; stop retains its journal
+//! until process-group termination and port release have both been verified.
+use crate::services::{self, ServicePhase};
 use anyhow::Result;
-use colored::Colorize;
-use std::time::Duration;
 
-pub fn run(service: Option<String>, project: Option<String>) -> Result<()> {
-    let (workspace, project_obj, _project_dir) = resolve_project(project)?;
-    let project_name = project_obj.name.clone();
-
-    let targets = match service {
-        Some(s) => match svc_state::remove(&workspace, &project_name, &s)? {
-            Some(state) => vec![(s, state)],
-            None => {
-                println!(
-                    "{} no running service '{}' in {}/{}",
-                    "—".dimmed(),
-                    s,
-                    workspace,
-                    project_name
-                );
-                return Ok(());
-            }
-        },
-        None => {
-            let removed = svc_state::remove_project(&workspace, &project_name)?;
-            if removed.is_empty() {
-                println!(
-                    "{} no running services in {}/{}",
-                    "—".dimmed(),
-                    workspace,
-                    project_name
-                );
-                return Ok(());
-            }
-            removed.into_iter().collect()
-        }
-    };
-
-    let count = targets.len();
-    for (key, state) in targets {
-        terminate(state.pid)?;
-        // Remove the route entries (canonical + default-workspace alias).
-        let _ = routes::unregister_service(&workspace, &project_name, &key);
-        println!(
-            "{} stopped {}/{}/{} (pid {})",
-            "✓".green(),
-            workspace,
-            project_name,
-            key,
-            state.pid
-        );
+pub fn run(mut service: Option<String>, mut project: Option<String>) -> Result<()> {
+    if project.is_none() && service.as_ref().is_some_and(|value| value.starts_with('@')) {
+        project = service.take();
     }
-    if count > 1 {
-        println!("({count} services stopped)");
-    }
-
-    Ok(())
+    let (workspace, project, _) = crate::commands::run::resolve_project(project)?;
+    crate::supervisor::submit(crate::supervisor::Request {
+        environment: std::env::vars().collect(),
+        workspace,
+        project: project.name,
+        service,
+        action: crate::supervisor::Action::Stop,
+        command: vec![],
+    })
 }
 
-fn terminate(pid: u32) -> Result<()> {
-    use nix::sys::signal::{Signal, kill};
-    use nix::unistd::Pid;
-
-    let nix_pid = Pid::from_raw(pid as i32);
-    if !svc_state::pid_alive(pid) {
-        // Already gone.
+pub(crate) fn stop_service(workspace: &str, project: &str, service: &str) -> Result<()> {
+    let Some(mut state) = services::get(workspace, project, service)? else {
+        return crate::routes::unregister_service(workspace, project, service).map(|_| ());
+    };
+    // An explicit declaration can migrate a legacy attach record without
+    // claiming ownership of Docker/container listeners.
+    if let Ok((_, _, directory)) =
+        crate::commands::run::resolve_project(Some(format!("@{workspace}/{project}")))
+        && let Ok(config) = crate::project::load_proj_config(&directory)
+        && config
+            .services
+            .get(service)
+            .is_some_and(|definition| definition.external)
+    {
+        state.external = true;
+    }
+    if state.phase == ServicePhase::Stopped {
         return Ok(());
     }
-
-    // Services are spawned with setsid(), so the recorded PID is also the
-    // process-group leader. Signal the whole group to avoid orphaning child
-    // processes such as Next.js, cargo-run binaries, or workerd.
-    let process_group = Pid::from_raw(-(pid as i32));
-    if kill(process_group, Signal::SIGTERM).is_err() {
-        let _ = kill(nix_pid, Signal::SIGTERM);
-    }
-    let start = std::time::Instant::now();
-    while start.elapsed() < Duration::from_millis(2000) {
-        if !svc_state::pid_alive(pid) {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-
-    // Last resort.
-    if kill(process_group, Signal::SIGKILL).is_err() {
-        let _ = kill(nix_pid, Signal::SIGKILL);
-    }
-    Ok(())
+    state.phase = ServicePhase::Stopping;
+    services::upsert(workspace, project, service, state.clone())?;
+    crate::routes::unregister_service(workspace, project, service)?;
+    crate::commands::proxy::meshnet::refresh();
+    let result = (|| -> Result<()> {
+        crate::process::terminate_owned(&state)?;
+        anyhow::ensure!(
+            state.external
+                || crate::process::wait_port_free(state.port, std::time::Duration::from_secs(2)),
+            "port {} remains occupied after stopping {workspace}/{project}/{service}",
+            state.port
+        );
+        Ok(())
+    })();
+    state.phase = if result.is_ok() {
+        ServicePhase::Stopped
+    } else {
+        ServicePhase::Failed
+    };
+    state.error = result.as_ref().err().map(|error| format!("{error:#}"));
+    services::upsert(workspace, project, service, state)?;
+    result
 }

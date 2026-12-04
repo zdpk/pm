@@ -255,7 +255,7 @@ function supportingTable(): string {
           <td>${app.mode === "background" ? "Background" : "Foreground"}</td>
           <td class="as-num">${app.upstream_port ?? "—"}</td>
           <td class="as-num">${app.pid}</td>
-          <td>${escapeHtml(app.started_at)}</td>
+          <td>${escapeHtml(app.started_at ?? "—")}</td>
         </tr>`;
   }).join("\n        ");
 
@@ -294,7 +294,7 @@ function supportingList(): string {
           <dl class="pm-facts">
             <div><dt>Port</dt><dd>${app.upstream_port ?? "—"}</dd></div>
             <div><dt>PID</dt><dd>${app.pid}</dd></div>
-            <div><dt>Started</dt><dd>${escapeHtml(app.started_at)}</dd></div>
+            <div><dt>Started</dt><dd>${escapeHtml(app.started_at ?? "—")}</dd></div>
           </dl>
         </div>
       </li>`;

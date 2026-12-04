@@ -25,7 +25,10 @@ pub fn cmd_list(all: bool) -> Result<()> {
     // URL column, not the list, so it degrades the same way the daemon's own
     // reload does rather than failing the command.
     let routes = load_routes().unwrap_or_default();
-    let snapshot = dashboard::collect_snapshot(&routes, proxy_port, "pm")?;
+    let meshnet = super::control::fetch_status()
+        .map(|status| status.meshnet)
+        .unwrap_or_default();
+    let snapshot = dashboard::collect_snapshot(&routes, proxy_port, "pm", &meshnet.services)?;
 
     let mut rows: Vec<Row> = snapshot
         .apps
@@ -124,8 +127,13 @@ fn kind_label(app: &DashboardApp) -> &'static str {
     }
 }
 
-fn status_label(status: AppStatus) -> &'static str {
+pub(super) fn status_label(status: AppStatus) -> &'static str {
     match status {
+        AppStatus::Queued => "queued",
+        AppStatus::Starting => "starting",
+        AppStatus::Stopping => "stopping",
+        AppStatus::Stopped => "stopped",
+        AppStatus::Failed => "failed",
         AppStatus::Running => "running",
         AppStatus::RouteMissing => "no route",
         AppStatus::RouteMismatch => "route mismatch",
@@ -134,10 +142,12 @@ fn status_label(status: AppStatus) -> &'static str {
     }
 }
 
-/// Mirrors the dashboard card rule: a Tailnet address is preferred when Serve
-/// maps the service's port, so both surfaces name the same reachable URL.
+/// Prefer an active Meshnet listener, then the local route.
 fn display_url(app: &DashboardApp) -> Option<&str> {
-    app.tailnet_urls
+    if !app.status.is_process_running() {
+        return None;
+    }
+    app.meshnet_urls
         .first()
         .map(String::as_str)
         .or(app.url.as_deref())
@@ -178,15 +188,22 @@ fn print_rows(rows: &[Row]) {
 
 /// Padding is applied before colouring so the ANSI escapes sit outside the
 /// cell; colouring first would make every width calculation count them.
-fn colorize_status(status: AppStatus, padded: String) -> String {
+pub(super) fn colorize_status(status: AppStatus, padded: String) -> String {
     match status {
         AppStatus::Running => padded.green().to_string(),
-        AppStatus::RouteMissing | AppStatus::RouteMismatch => padded.yellow().to_string(),
-        AppStatus::Stale | AppStatus::NotStarted => padded.dimmed().to_string(),
+        AppStatus::RouteMissing
+        | AppStatus::RouteMismatch
+        | AppStatus::Queued
+        | AppStatus::Starting
+        | AppStatus::Stopping
+        | AppStatus::Failed => padded.yellow().to_string(),
+        AppStatus::Stale | AppStatus::NotStarted | AppStatus::Stopped => {
+            padded.dimmed().to_string()
+        }
     }
 }
 
-fn column_width<'a>(values: impl Iterator<Item = &'a str>, header: &str) -> usize {
+pub(super) fn column_width<'a>(values: impl Iterator<Item = &'a str>, header: &str) -> usize {
     values
         .map(|value| value.chars().count())
         .chain(std::iter::once(header.chars().count()))
@@ -245,7 +262,11 @@ impl Counts {
         for app in apps {
             match app.state {
                 AppLifecycle::Running => counts.running += 1,
-                AppLifecycle::Stopped => counts.stopped += 1,
+                AppLifecycle::Stopped
+                | AppLifecycle::Queued
+                | AppLifecycle::Starting
+                | AppLifecycle::Stopping
+                | AppLifecycle::Failed => counts.stopped += 1,
                 AppLifecycle::NeverStarted => counts.never_started += 1,
             }
         }
@@ -268,7 +289,8 @@ mod tests {
             upstream_port: Some(17790),
             started_at: None,
             url: Some("http://front.blog.personal.localhost:7100/".to_string()),
-            tailnet_urls: Vec::new(),
+            meshnet_urls: Vec::new(),
+            error: None,
             status,
             state,
         }
@@ -319,14 +341,14 @@ mod tests {
     }
 
     #[test]
-    fn tailnet_url_is_preferred_over_the_local_hostname() {
+    fn meshnet_url_is_preferred_over_the_local_hostname() {
         let mut running = app("front", AppStatus::Running, AppLifecycle::Running);
-        running.tailnet_urls = vec!["https://box.example.ts.net/".to_string()];
-        assert_eq!(display_url(&running), Some("https://box.example.ts.net/"));
+        running.meshnet_urls = vec!["http://box.nord:17790/".to_string()];
+        assert_eq!(display_url(&running), Some("http://box.nord:17790/"));
     }
 
     #[test]
-    fn local_hostname_is_used_when_no_tailnet_mapping_exists() {
+    fn local_hostname_is_used_when_no_meshnet_mapping_exists() {
         let running = app("front", AppStatus::Running, AppLifecycle::Running);
         assert_eq!(
             display_url(&running),

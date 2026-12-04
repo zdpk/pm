@@ -183,7 +183,10 @@ pub fn load_ports() -> Result<PortsData> {
 
 pub fn save_ports(ports: &PortsData) -> Result<()> {
     let content = serde_json::to_string_pretty(ports)?;
-    fs::write(ports_path(), content)?;
+    let path = ports_path();
+    let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    fs::write(&tmp, content)?;
+    fs::rename(tmp, path)?;
     Ok(())
 }
 

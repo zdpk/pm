@@ -2,6 +2,7 @@ pub mod add;
 pub mod check;
 pub mod completion;
 pub mod db;
+pub mod dev_origins;
 pub mod history;
 pub mod init;
 pub mod link;

@@ -7,6 +7,7 @@
 
 use super::dashboard;
 use super::dashboard_projects;
+use super::lifecycle;
 use crate::config::routes_path;
 use crate::planning::cache::PortfolioCache;
 use crate::planning::scanner::ScanOptions;
@@ -82,13 +83,19 @@ pub async fn serve(port: u16, dashboard_hosts: Vec<String>, shutdown: Arc<Notify
     Ok(())
 }
 
+type ProxyBody = http_body_util::combinators::UnsyncBoxBody<Bytes, hyper::Error>;
+
+fn full_body(body: Full<Bytes>) -> ProxyBody {
+    body.map_err(|never| match never {}).boxed_unsync()
+}
+
 async fn handle(
     req: Request<Incoming>,
     cache: Arc<RwLock<RoutesCache>>,
     projects_cache: Arc<PortfolioCache>,
     proxy_port: u16,
     dashboard_hosts: &[String],
-) -> Response<Full<Bytes>> {
+) -> Response<ProxyBody> {
     let host_header = req
         .headers()
         .get(hyper::header::HOST)
@@ -104,7 +111,12 @@ async fn handle(
 
     if dashboard::is_dashboard_host(&host, dashboard_hosts) {
         if is_projects_api_path(req.uri().path()) {
-            return dashboard_projects::response(req.method(), req.headers(), projects_cache).await;
+            return dashboard_projects::response(req.method(), req.headers(), projects_cache)
+                .await
+                .map(full_body);
+        }
+        if req.uri().path() == "/api/lifecycle" {
+            return lifecycle::response(req, &host).await.map(full_body);
         }
 
         let routes = {
@@ -112,7 +124,9 @@ async fn handle(
             guard.refresh_if_changed();
             guard.snapshot()
         };
-        return dashboard::response(req.method(), req.uri().path(), &routes, proxy_port).await;
+        return dashboard::response(req.method(), req.uri().path(), &routes, proxy_port)
+            .await
+            .map(full_body);
     }
 
     let upstream_port = {
@@ -140,14 +154,18 @@ async fn handle(
     }
 }
 
-async fn forward(req: Request<Incoming>, upstream_port: u16) -> Result<Response<Full<Bytes>>> {
+pub(super) async fn forward(
+    mut req: Request<Incoming>,
+    upstream_port: u16,
+) -> Result<Response<ProxyBody>> {
     use hyper::client::conn::http1::handshake;
 
+    let downstream_upgrade = is_upgrade_request(&req).then(|| hyper::upgrade::on(&mut req));
     let stream = tokio::net::TcpStream::connect(("127.0.0.1", upstream_port)).await?;
     let io = TokioIo::new(stream);
     let (mut sender, conn) = handshake(io).await?;
     tokio::spawn(async move {
-        if let Err(e) = conn.await {
+        if let Err(e) = conn.with_upgrades().await {
             // Upstream HTTP framing errors are usually transient.
             let _ = e;
         }
@@ -155,17 +173,61 @@ async fn forward(req: Request<Incoming>, upstream_port: u16) -> Result<Response<
 
     // Strip hop-by-hop headers per RFC 7230 §6.1
     let (mut parts, body) = req.into_parts();
-    parts.headers.remove(hyper::header::CONNECTION);
     parts.headers.remove("proxy-connection");
     parts.headers.remove(hyper::header::TRANSFER_ENCODING);
-    parts.headers.remove(hyper::header::UPGRADE);
     parts.headers.remove("keep-alive");
+    if downstream_upgrade.is_some() {
+        // Upgrade and Connection are hop-by-hop too, but a WebSocket proxy
+        // must forward them to establish the upstream upgraded connection.
+        parts.headers.insert(
+            hyper::header::CONNECTION,
+            hyper::header::HeaderValue::from_static("upgrade"),
+        );
+    } else {
+        parts.headers.remove(hyper::header::CONNECTION);
+        parts.headers.remove(hyper::header::UPGRADE);
+    }
     let outgoing = Request::from_parts(parts, body);
 
-    let resp = sender.send_request(outgoing).await?;
-    let (parts, body) = resp.into_parts();
-    let bytes = body.collect().await?.to_bytes();
-    Ok(Response::from_parts(parts, Full::new(bytes)))
+    let mut resp = sender.send_request(outgoing).await?;
+    if resp.status() == StatusCode::SWITCHING_PROTOCOLS
+        && let Some(downstream_upgrade) = downstream_upgrade
+    {
+        let upstream_upgrade = hyper::upgrade::on(&mut resp);
+        let (parts, _body) = resp.into_parts();
+        tokio::spawn(async move {
+            match tokio::try_join!(downstream_upgrade, upstream_upgrade) {
+                Ok((downstream, upstream)) => {
+                    let mut downstream = TokioIo::new(downstream);
+                    let mut upstream = TokioIo::new(upstream);
+                    if let Err(error) =
+                        tokio::io::copy_bidirectional(&mut downstream, &mut upstream).await
+                    {
+                        eprintln!("pm-daemon: upgrade tunnel error: {error}");
+                    }
+                }
+                Err(error) => eprintln!("pm-daemon: upgrade handshake error: {error}"),
+            }
+        });
+        return Ok(Response::from_parts(
+            parts,
+            full_body(Full::new(Bytes::new())),
+        ));
+    }
+
+    Ok(resp.map(BodyExt::boxed_unsync))
+}
+
+fn is_upgrade_request<B>(req: &Request<B>) -> bool {
+    req.version() == hyper::Version::HTTP_11
+        && req.headers().contains_key(hyper::header::UPGRADE)
+        && req
+            .headers()
+            .get_all(hyper::header::CONNECTION)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .flat_map(|value| value.split(','))
+            .any(|token| token.trim().eq_ignore_ascii_case("upgrade"))
 }
 
 fn strip_port(host: &str) -> String {
@@ -179,11 +241,11 @@ fn is_projects_api_path(path: &str) -> bool {
     path == "/api/projects"
 }
 
-fn error(status: StatusCode, msg: &str) -> Response<Full<Bytes>> {
+pub(super) fn error(status: StatusCode, msg: &str) -> Response<ProxyBody> {
     Response::builder()
         .status(status)
         .header("content-type", "text/plain; charset=utf-8")
-        .body(Full::new(Bytes::from(format!("{}\n", msg))))
+        .body(full_body(Full::new(Bytes::from(format!("{}\n", msg)))))
         .unwrap()
 }
 
@@ -260,5 +322,117 @@ mod tests {
         assert!(is_projects_api_path("/api/projects"));
         assert!(!is_projects_api_path("/api/projects/"));
         assert!(!is_projects_api_path("/api/dashboard"));
+    }
+
+    #[test]
+    fn websocket_upgrade_requires_connection_token_and_upgrade_header() {
+        let websocket = Request::builder()
+            .header(hyper::header::CONNECTION, "keep-alive, Upgrade")
+            .header(hyper::header::UPGRADE, "websocket")
+            .body(())
+            .unwrap();
+        assert!(is_upgrade_request(&websocket));
+
+        let missing_connection = Request::builder()
+            .header(hyper::header::UPGRADE, "websocket")
+            .body(())
+            .unwrap();
+        assert!(!is_upgrade_request(&missing_connection));
+
+        let missing_upgrade = Request::builder()
+            .header(hyper::header::CONNECTION, "upgrade")
+            .body(())
+            .unwrap();
+        assert!(!is_upgrade_request(&missing_upgrade));
+
+        let http_10 = Request::builder()
+            .version(hyper::Version::HTTP_10)
+            .header(hyper::header::CONNECTION, "upgrade")
+            .header(hyper::header::UPGRADE, "websocket")
+            .body(())
+            .unwrap();
+        assert!(!is_upgrade_request(&http_10));
+    }
+
+    #[tokio::test]
+    async fn websocket_upgrade_tunnels_bytes_in_both_directions() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let upstream_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let upstream_port = upstream_listener.local_addr().unwrap().port();
+        let upstream_task = tokio::spawn(async move {
+            let (stream, _) = upstream_listener.accept().await.unwrap();
+            let service = service_fn(|mut req: Request<Incoming>| async move {
+                assert!(is_upgrade_request(&req));
+                let upgrade = hyper::upgrade::on(&mut req);
+                tokio::spawn(async move {
+                    let upgraded = upgrade.await.unwrap();
+                    let mut io = TokioIo::new(upgraded);
+                    let mut received = [0_u8; 18];
+                    io.read_exact(&mut received).await.unwrap();
+                    assert_eq!(&received, b"downstream-to-up!!");
+                    io.write_all(b"upstream-to-down!!").await.unwrap();
+                });
+
+                Ok::<_, Infallible>(
+                    Response::builder()
+                        .status(StatusCode::SWITCHING_PROTOCOLS)
+                        .header(hyper::header::CONNECTION, "Upgrade")
+                        .header(hyper::header::UPGRADE, "websocket")
+                        .body(Full::new(Bytes::new()))
+                        .unwrap(),
+                )
+            });
+            http1::Builder::new()
+                .serve_connection(TokioIo::new(stream), service)
+                .with_upgrades()
+                .await
+                .unwrap();
+        });
+
+        let proxy_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let proxy_addr = proxy_listener.local_addr().unwrap();
+        let proxy_task = tokio::spawn(async move {
+            let (stream, _) = proxy_listener.accept().await.unwrap();
+            let service = service_fn(move |req: Request<Incoming>| async move {
+                Ok::<_, Infallible>(forward(req, upstream_port).await.unwrap())
+            });
+            http1::Builder::new()
+                .serve_connection(TokioIo::new(stream), service)
+                .with_upgrades()
+                .await
+                .unwrap();
+        });
+
+        let exchange = tokio::time::timeout(std::time::Duration::from_secs(3), async move {
+            let mut client = tokio::net::TcpStream::connect(proxy_addr).await.unwrap();
+            client
+                .write_all(
+                    b"GET /_next/webpack-hmr HTTP/1.1\r\nHost: studio.example\r\nConnection: keep-alive, Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+                )
+                .await
+                .unwrap();
+
+            let mut head = Vec::new();
+            while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+                let mut byte = [0_u8; 1];
+                client.read_exact(&mut byte).await.unwrap();
+                head.push(byte[0]);
+            }
+            let head = String::from_utf8(head).unwrap().to_ascii_lowercase();
+            assert!(head.starts_with("http/1.1 101 "));
+            assert!(head.contains("connection: upgrade\r\n"));
+            assert!(head.contains("upgrade: websocket\r\n"));
+
+            client.write_all(b"downstream-to-up!!").await.unwrap();
+            let mut received = [0_u8; 18];
+            client.read_exact(&mut received).await.unwrap();
+            assert_eq!(&received, b"upstream-to-down!!");
+        })
+        .await;
+
+        proxy_task.abort();
+        upstream_task.abort();
+        exchange.expect("WebSocket proxy exchange timed out");
     }
 }

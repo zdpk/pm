@@ -1,210 +1,410 @@
-import ArrowUpRightIcon from 'lucide-react/dist/esm/icons/arrow-up-right'
-import BoxIcon from 'lucide-react/dist/esm/icons/box'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react'
+import EllipsisIcon from 'lucide-react/dist/esm/icons/ellipsis'
+import LoaderCircleIcon from 'lucide-react/dist/esm/icons/loader-circle'
 import RefreshCwIcon from 'lucide-react/dist/esm/icons/refresh-cw'
 
 import {
+  appIdentity,
+  detectViewer,
+  getAccessNote,
   getFrontendPresentation,
   getLifecycleLabel,
   getNavigationTarget,
   getRouteWarning,
   isProcessRunning,
+  isProcessTransitioning,
+  lifecycleTargetKey,
+  requestLifecycle,
   type DashboardApp,
   type DashboardSnapshot,
+  type FrontendPresentation,
+  type LifecycleAction,
+  type LifecycleTarget,
+  type Viewer,
 } from '@/dashboard'
 import { DashboardShell } from '@/dashboard-shell'
 import { useDashboard } from '@/use-dashboard'
 
+/**
+ * Who is looking decides what a card links to. Defaulting to `local` keeps
+ * every card clickable when the page is opened on the machine itself.
+ */
+const ViewerContext = createContext<Viewer>('local')
+
+/**
+ * Present only when the daemon reports `lifecycle_controls`; a card with no
+ * context renders no menu, so a read-only dashboard looks exactly as before.
+ */
+interface LifecycleControls {
+  request: (target: LifecycleTarget, action: LifecycleAction) => void
+  isPending: (target: LifecycleTarget) => boolean
+}
+const LifecycleContext = createContext<LifecycleControls | null>(null)
+
 function processKey(app: DashboardApp) {
-  // A declared service has no PID; the triple is already unique for it, and the
-  // PID only disambiguates two foreground runs of the same program.
-  return `${app.workspace}/${app.project}/${app.service}/${app.pid ?? 'declared'}`
+  // Workspace / project / service is the identity. PID and port are runtime
+  // facts: including them remounts the card as a new app every time a service
+  // restarts or its allocation moves.
+  return app.mode === 'foreground'
+    ? `${appIdentity(app)}/${app.pid}`
+    : appIdentity(app)
 }
 
-/** Absent because the service never ran — not a value. */
-const ABSENT = '—'
-
-/** The supporting-process list keeps the full badge set; the frontend card
- * dropped it for a single status line. */
-function ProcessBadges({ app }: { app: DashboardApp }) {
-  const running = isProcessRunning(app.status)
-  const routeWarning = getRouteWarning(app.status)
-
+function compareRunningFirst(left: DashboardApp, right: DashboardApp) {
   return (
-    <div className="pm-app__tags">
-      {running ? (
-        <span className="as-badge as-badge--ok">
-          <span className="as-badge__dot" />
-          Running
-        </span>
-      ) : (
-        // Stopped and never-started are both neutral and read apart by wording:
-        // hue is reserved for meaning, and neither of these is a fault.
-        <span className="as-badge">{getLifecycleLabel(app.state)}</span>
-      )}
-      {routeWarning ? (
-        <span className="as-badge as-badge--danger">
-          <span className="as-badge__dot" />
-          {routeWarning}
-        </span>
-      ) : null}
-      {app.mode ? (
-        <span className="as-badge">
-          {app.mode === 'background' ? 'Background' : 'Foreground'}
-        </span>
-      ) : null}
-    </div>
+    Number(isProcessRunning(right.status)) -
+    Number(isProcessRunning(left.status))
   )
 }
 
-/**
- * The one place in the dashboard where content is on screen. Chroma zero exists
- * for exactly this: the product shot is the only coloured thing in the frame.
- * The media surface does not follow the theme (--as-media) because these shots
- * are drawn on white and carry transparency — themed, they vanish in dark.
- */
+function getFrontendStatus(app: DashboardApp) {
+  const running = isProcessRunning(app.status)
+  const routeWarning = getRouteWarning(app.status)
+  const lifecycle = getLifecycleLabel(app.state)
+
+  return {
+    summary: routeWarning ? 'Needs attention' : lifecycle,
+    detail: routeWarning ? `${lifecycle} · ${routeWarning}` : lifecycle,
+    tone: routeWarning ? 'attention' : running ? 'running' : 'idle',
+  } as const
+}
+
+/** Real site icons stay legible at their natural scale, including stopped apps. */
 function FrontendVisual({
   displayName,
-  imagePath,
+  faviconPath,
 }: {
   displayName: string
-  imagePath: string | null
+  faviconPath: string
 }) {
+  const [failedPath, setFailedPath] = useState<string | null>(null)
+  const initials = displayName.split(/[\s·_-]+/).filter(Boolean)
+    .map((part) => [...part][0]).slice(0, 2).join('').toUpperCase()
+
   return (
-    <div className="pm-app__media">
-      {imagePath ? (
+    <div className="as-tile__media pm-app__media">
+      {failedPath !== faviconPath ? (
         <img
-          src={imagePath}
+          src={faviconPath}
           alt=""
-          width="1024"
-          height="1024"
+          width="40"
+          height="40"
           decoding="async"
+          onError={() => setFailedPath(faviconPath)}
         />
       ) : (
         <div className="pm-app__placeholder" aria-hidden="true">
-          <BoxIcon size={24} />
-          <span>{displayName}</span>
+          <span>{initials}</span>
         </div>
       )}
     </div>
   )
 }
 
-/** Port, PID and Started are all countable, so the whole strip is monospaced. */
-/**
- * A definition list can drop a term outright, so a service that never ran shows
- * its port and stops there. The desktop table cannot do that — a column exists
- * for every row — so it renders {@link ABSENT} instead.
- */
-function ProcessMetadata({ app }: { app: DashboardApp }) {
-  return (
-    <dl className="pm-facts">
-      <div>
-        <dt>Port</dt>
-        <dd>{app.upstream_port ?? ABSENT}</dd>
-      </div>
-      {app.pid === null ? null : (
-        <div>
-          <dt>PID</dt>
-          <dd>{app.pid}</dd>
-        </div>
-      )}
-      {app.started_at === null ? null : (
-        <div>
-          <dt>Started</dt>
-          <dd>{app.started_at}</dd>
-        </div>
-      )}
-    </dl>
-  )
-}
-
-/**
- * Shot, identity, one status line — nothing else. The card used to carry a
- * description paragraph, a Port/PID/Started strip, a mode badge and a footer
- * restating the link target: six facts for a tile whose whole job is "this
- * app, is it up, go there". A PID and a start timestamp are process-table
- * facts, and the table below is where they now live alone.
- *
- * The port stays because it is how you tell two instances of the same app
- * apart, and it is the one number worth reading at a glance.
- */
-function FrontendCardBody({ app }: { app: DashboardApp }) {
-  const presentation = getFrontendPresentation(app)
-  const navigation = getNavigationTarget(app)
-  const running = isProcessRunning(app.status)
-  const routeWarning = getRouteWarning(app.status)
-
+function FrontendCardBody({
+  presentation,
+  status,
+}: {
+  presentation: FrontendPresentation
+  status: ReturnType<typeof getFrontendStatus>
+}) {
   return (
     <>
       <FrontendVisual
         displayName={presentation.displayName}
-        imagePath={presentation.imagePath}
+        faviconPath={presentation.faviconPath}
       />
       <div className="pm-app__body">
-        <div className="pm-app__head">
-          <div style={{ minWidth: 0 }}>
-            <span className="pm-app__path">
-              {app.workspace} / {app.project} / {app.service}
-            </span>
-            <h3 className="pm-app__title">{presentation.displayName}</h3>
-          </div>
-          {/* The only affordance a launcher needs: "this leaves the dashboard".
-           * A stopped card has no arrow because it has no target. */}
-          {navigation ? (
-            <ArrowUpRightIcon
-              className="pm-app__go"
-              size={15}
-              aria-hidden="true"
-            />
-          ) : null}
-        </div>
-        <div className="pm-app__status">
-          <span className={`as-status${running ? ' as-status--ok' : ''}`}>
-            {running ? 'Running' : getLifecycleLabel(app.state)}
+        <span
+          className={`pm-app__status-dot is-${status.tone}`}
+          aria-hidden="true"
+        />
+        <div className="pm-app__label">
+          <h4 className="as-tile__title pm-app__title">
+            {presentation.displayName}
+          </h4>
+          <span className="as-tile__meta pm-app__summary">
+            {status.summary}
           </span>
-          {routeWarning ? (
-            <span className="as-status as-status--danger">{routeWarning}</span>
-          ) : null}
-          {app.upstream_port === null ? null : (
-            <span className="pm-app__port">:{app.upstream_port}</span>
-          )}
         </div>
       </div>
     </>
   )
 }
 
+function FrontendTooltip({
+  app,
+  id,
+  presentation,
+  status,
+  style,
+}: {
+  app: DashboardApp
+  id: string
+  presentation: FrontendPresentation
+  status: ReturnType<typeof getFrontendStatus>
+  style: CSSProperties
+}) {
+  const viewer = useContext(ViewerContext)
+  return (
+    <div
+      className="as-tooltip pm-app__tooltip"
+      id={id}
+      role="tooltip"
+      style={style}
+    >
+      <span className="pm-app__tooltip-path">{appIdentity(app)}</span>
+      <p className="pm-app__tooltip-description">{presentation.description}</p>
+      <dl className="pm-app__tooltip-meta">
+        <div>
+          <dt>Status</dt>
+          <dd>{status.detail}</dd>
+        </div>
+        <div>
+          <dt>Access</dt>
+          <dd>{getAccessNote(app, viewer)}</dd>
+        </div>
+        {app.error ? (
+          <div>
+            <dt>Error</dt>
+            <dd>{app.error}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </div>
+  )
+}
+
 function FrontendCard({ app }: { app: DashboardApp }) {
   const presentation = getFrontendPresentation(app)
-  const navigation = getNavigationTarget(app)
+  const viewer = useContext(ViewerContext)
+  const navigation = getNavigationTarget(app, viewer)
+  const status = getFrontendStatus(app)
+  const tooltipId = useId()
+  const [tooltipStyle, setTooltipStyle] = useState<CSSProperties | null>(null)
 
-  // A card that goes nowhere is not a link. Dimming an anchor and leaving it
-  // focusable would lie to the accessibility tree. What the old treatment did
-  // get wrong is that `is-unavailable` was a 0.72 opacity and nothing else, so
-  // a dead process was visually indistinguishable from a live one and the card
-  // just silently ignored the click — see .pm-app.is-unavailable.
-  if (!navigation) {
-    return (
-      <article
-        className="pm-app is-unavailable"
-        aria-label={`${presentation.displayName} is unavailable`}
-      >
-        <FrontendCardBody app={app} />
-      </article>
+  const showDetails = (target: HTMLElement) => {
+    const rect = target.getBoundingClientRect()
+    const edge = 16
+    const gap = 8
+    const estimatedHeight = 160
+    const width = Math.min(260, window.innerWidth - edge * 2)
+    const centeredLeft = Math.max(
+      edge,
+      Math.min(
+        rect.left + rect.width / 2 - width / 2,
+        window.innerWidth - width - edge,
+      ),
     )
+    const alignedTop = Math.max(
+      edge,
+      Math.min(rect.top, window.innerHeight - estimatedHeight - edge),
+    )
+    const fitsRight = rect.right + gap + width <= window.innerWidth - edge
+    const fitsLeft = rect.left - gap - width >= edge
+
+    if (fitsRight || fitsLeft) {
+      setTooltipStyle({
+        left: fitsRight ? rect.right + gap : rect.left - width - gap,
+        top: alignedTop,
+        width,
+      })
+      return
+    }
+
+    const roomBelow = window.innerHeight - rect.bottom - edge
+    const roomAbove = rect.top - edge
+
+    setTooltipStyle({
+      bottom:
+        roomBelow < estimatedHeight && roomAbove > roomBelow
+          ? window.innerHeight - rect.top + gap
+          : undefined,
+      left: centeredLeft,
+      top:
+        roomBelow >= estimatedHeight || roomBelow >= roomAbove
+          ? rect.bottom + gap
+          : undefined,
+      width,
+    })
+  }
+
+  const sharedProps = {
+    'aria-describedby': tooltipStyle ? tooltipId : undefined,
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.matches(':hover')) {
+        setTooltipStyle(null)
+      }
+    },
+    onFocus: (event: FocusEvent<HTMLElement>) =>
+      showDetails(event.currentTarget),
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Escape') {
+        setTooltipStyle(null)
+      }
+    },
+    onMouseEnter: (event: MouseEvent<HTMLElement>) =>
+      showDetails(event.currentTarget),
+    onMouseLeave: (event: MouseEvent<HTMLElement>) => {
+      if (document.activeElement !== event.currentTarget) {
+        setTooltipStyle(null)
+      }
+    },
+  }
+
+  const content = (
+    <>
+      <FrontendCardBody presentation={presentation} status={status} />
+      {tooltipStyle ? (
+        <FrontendTooltip
+          app={app}
+          id={tooltipId}
+          presentation={presentation}
+          status={status}
+          style={tooltipStyle}
+        />
+      ) : null}
+    </>
+  )
+
+  const card = navigation ? (
+    <a
+      className="as-tile pm-app"
+      href={navigation.url}
+      aria-label={`Open ${presentation.displayName} via ${navigation.kind}`}
+      {...sharedProps}
+    >
+      {content}
+    </a>
+  ) : (
+    <article
+      className="as-tile pm-app is-unavailable"
+      aria-label={`${presentation.displayName} is unavailable`}
+      tabIndex={0}
+      {...sharedProps}
+    >
+      {content}
+    </article>
+  )
+
+  // The menu sits beside the card, not inside it: a button inside a link is
+  // two interactive elements in one, which no browser or screen reader
+  // handles the same way.
+  return (
+    <div className="pm-app-shell">
+      {card}
+      <LifecycleMenu app={app} displayName={presentation.displayName} />
+    </div>
+  )
+}
+
+function LifecycleMenu({
+  app,
+  displayName,
+}: {
+  app: DashboardApp
+  displayName: string
+}) {
+  const lifecycle = useContext(LifecycleContext)
+  const [open, setOpen] = useState(false)
+  const menuId = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const closeOnOutsideClick = (event: globalThis.MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    return () => document.removeEventListener('mousedown', closeOnOutsideClick)
+  }, [open])
+
+  if (!lifecycle) {
+    return null
+  }
+
+  const service: LifecycleTarget = {
+    workspace: app.workspace,
+    project: app.project,
+    service: app.service,
+  }
+  const project: LifecycleTarget = { ...service, service: null }
+  const running = isProcessRunning(app.status)
+  const busy =
+    isProcessTransitioning(app.status) ||
+    lifecycle.isPending(service) ||
+    lifecycle.isPending(project)
+
+  const act = (target: LifecycleTarget, action: LifecycleAction) => {
+    setOpen(false)
+    // Polling defers while a control has focus; a click that expects the
+    // card to change must not keep the page from noticing that it did.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    lifecycle.request(target, action)
   }
 
   return (
-    <a
-      className="pm-app"
-      href={navigation.url}
-      // The footer that used to name the target is gone, so the tooltip carries
-      // it for pointer users; aria-label already carried it for everyone else.
-      title={`Open via ${navigation.kind}`}
-      aria-label={`Open ${presentation.displayName} via ${navigation.kind}`}
+    <div
+      className="pm-app__actions"
+      ref={rootRef}
+      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key === 'Escape') {
+          setOpen(false)
+        }
+      }}
     >
-      <FrontendCardBody app={app} />
-    </a>
+      <button
+        type="button"
+        className="pm-app__actions-btn"
+        aria-label={`Actions for ${displayName}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {busy ? (
+          <LoaderCircleIcon className="is-spinning" aria-hidden="true" />
+        ) : (
+          <EllipsisIcon aria-hidden="true" />
+        )}
+      </button>
+      {open ? (
+        <div className="pm-app__menu" role="menu" id={menuId}>
+          {running ? (
+            <button type="button" role="menuitem" disabled={busy} onClick={() => act(service, 'stop')}>
+              Stop {app.service}
+            </button>
+          ) : (
+            <button type="button" role="menuitem" disabled={busy} onClick={() => act(service, 'run')}>
+              Run {app.service}
+            </button>
+          )}
+          <button type="button" role="menuitem" disabled={busy} onClick={() => act(project, 'run')}>
+            Run all of {app.project}
+          </button>
+          <button type="button" role="menuitem" disabled={busy} onClick={() => act(project, 'stop')}>
+            Stop all of {app.project}
+          </button>
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -227,133 +427,51 @@ function SectionHead({
   )
 }
 
-function FrontendSection({ apps }: { apps: DashboardApp[] }) {
+function WorkspaceApps({ workspace, apps }: { workspace: string; apps: DashboardApp[] }) {
+  const titleId = useId()
   return (
-    <section className="pm-section" aria-labelledby="frontends-title">
-      <SectionHead
-        id="frontends-title"
-        title="Frontend applications"
-        count={String(apps.length)}
-      />
-      {apps.length > 0 ? (
-        <div className="pm-apps">
-          {apps.map((app) => (
-            <FrontendCard key={processKey(app)} app={app} />
-          ))}
-        </div>
-      ) : (
-        <div className="as-empty">
-          <p className="as-empty__title">No frontend applications</p>
-          <p className="as-empty__hint">
-            PM is not currently managing a frontend service.
-          </p>
-        </div>
-      )}
+    <section className="pm-workspace" aria-labelledby={titleId}>
+      <div className="pm-workspace__head">
+        <h3 id={titleId}>{workspace}</h3>
+        <span className="pm-workspace__count">{apps.length} {apps.length === 1 ? 'app' : 'apps'}</span>
+      </div>
+      <div className="pm-apps">
+        {[...apps].sort(compareRunningFirst).map((app) => (
+          <FrontendCard key={processKey(app)} app={app} />
+        ))}
+      </div>
     </section>
   )
 }
 
-/**
- * Badge in a card, status dot in a table. Same meaning, different density: a
- * table row is barely 20px tall and a badge's border and padding would draw a
- * grid inside it.
- */
-function SupportingStatus({ app }: { app: DashboardApp }) {
-  const running = isProcessRunning(app.status)
-  const routeWarning = getRouteWarning(app.status)
-  return (
-    <>
-      <span className={`as-status${running ? ' as-status--ok' : ''}`}>
-        {running ? 'Running' : getLifecycleLabel(app.state)}
-      </span>
-      {routeWarning ? (
-        <>
-          <br />
-          <span className="as-status as-status--danger">{routeWarning}</span>
-        </>
-      ) : null}
-    </>
-  )
-}
-
-function SupportingDesktopTable({ apps }: { apps: DashboardApp[] }) {
-  return (
-    <div className="as-table-wrap pm-desktop-only">
-      <table className="as-table">
-        <thead>
-          <tr>
-            <th>Workspace / service</th>
-            <th>Status</th>
-            <th>Mode</th>
-            <th className="as-num">Port</th>
-            <th className="as-num">PID</th>
-            <th>Started</th>
-          </tr>
-        </thead>
-        <tbody>
-          {apps.map((app) => (
-            <tr key={processKey(app)}>
-              <td>
-                {app.workspace} / {app.project} / {app.service}
-              </td>
-              <td>
-                <SupportingStatus app={app} />
-              </td>
-              <td>
-                {app.mode
-                  ? app.mode === 'background'
-                    ? 'Background'
-                    : 'Foreground'
-                  : ABSENT}
-              </td>
-              <td className="as-num">{app.upstream_port ?? ABSENT}</td>
-              <td className="as-num">{app.pid ?? ABSENT}</td>
-              <td>{app.started_at ?? ABSENT}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-function SupportingMobileList({ apps }: { apps: DashboardApp[] }) {
-  return (
-    <ul className="pm-list pm-mobile-only">
-      {apps.map((app) => (
-        <li key={processKey(app)}>
-          <div className="pm-list__stack">
-            <div className="pm-list__row">
-              <div>
-                <span className="pm-identity__name">
-                  {app.project} / {app.service}
-                </span>
-                <span className="pm-identity__path">{app.workspace}</span>
-              </div>
-              <ProcessBadges app={app} />
-            </div>
-            <ProcessMetadata app={app} />
-          </div>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function SupportingSection({ apps }: { apps: DashboardApp[] }) {
-  if (apps.length === 0) {
-    return null
+function FrontendSection({ apps }: { apps: DashboardApp[] }) {
+  const workspaces = new Map<string, DashboardApp[]>()
+  for (const app of apps) {
+    const group = workspaces.get(app.workspace) ?? []
+    group.push(app)
+    workspaces.set(app.workspace, group)
   }
-
   return (
-    <section className="pm-section" aria-labelledby="supporting-title">
+    <section className="pm-section" aria-labelledby="frontends-title">
       <SectionHead
-        id="supporting-title"
-        title="Backend & other processes"
+        id="frontends-title"
+        title="Applications"
         count={String(apps.length)}
       />
-      <SupportingDesktopTable apps={apps} />
-      <SupportingMobileList apps={apps} />
+      {apps.length > 0 ? (
+        <div className="pm-workspaces">
+          {[...workspaces].sort(([left], [right]) => left.localeCompare(right)).map(([workspace, group]) => (
+            <WorkspaceApps key={workspace} workspace={workspace} apps={group} />
+          ))}
+        </div>
+      ) : (
+        <div className="as-empty">
+          <p className="as-empty__title">No applications</p>
+          <p className="as-empty__hint">
+            PM is not currently managing a frontend application.
+          </p>
+        </div>
+      )}
     </section>
   )
 }
@@ -380,12 +498,12 @@ function DashboardEmpty({
           <p className="as-empty__title">
             {error
               ? 'PM could not read the process snapshot.'
-              : 'No PM processes are running'}
+              : 'No applications'}
           </p>
           <p className="as-empty__hint">
             {error
               ? 'Nothing has been started or stopped by this view.'
-              : 'Start an application through PM and it will appear here automatically.'}
+              : 'PM is not currently managing a frontend application.'}
           </p>
           {error ? (
             <button
@@ -406,16 +524,11 @@ function DashboardEmpty({
 function DashboardSkeleton() {
   return (
     <div className="pm-apps" aria-label="Dashboard loading" aria-busy="true">
-      {[0, 1, 2].map((item) => (
-        <div className="pm-skeleton-card" key={item}>
-          <span
-            className="as-skeleton"
-            style={{ width: '100%', aspectRatio: '4 / 3' }}
-          />
-          <span className="as-skeleton" style={{ width: 96, height: 10 }} />
-          <span className="as-skeleton" style={{ width: 150, height: 18 }} />
-          <span className="as-skeleton" style={{ width: '100%', height: 34 }} />
-          <span className="as-skeleton" style={{ width: '100%', height: 44 }} />
+      {[0, 1, 2, 3, 4, 5].map((item) => (
+        <div className="as-tile pm-app pm-app--skeleton" key={item}>
+          <span className="as-skeleton pm-app__skeleton-media" />
+          <span className="as-skeleton" style={{ width: '72%', height: 12 }} />
+          <span className="as-skeleton" style={{ width: '48%', height: 9 }} />
         </div>
       ))}
     </div>
@@ -438,7 +551,7 @@ function DashboardContent({
       <section className="pm-section" aria-labelledby="frontends-title">
         <SectionHead
           id="frontends-title"
-          title="Frontend applications"
+          title="Applications"
           count="—"
         />
         <DashboardSkeleton />
@@ -448,12 +561,11 @@ function DashboardContent({
   if (error) {
     return <DashboardEmpty error={error} onRetry={onRetry} />
   }
-  if (!snapshot || snapshot.apps.length === 0) {
+  if (!snapshot) {
     return <DashboardEmpty onRetry={onRetry} />
   }
 
   const frontends = snapshot.apps.filter((app) => app.kind === 'frontend')
-  const supporting = snapshot.apps.filter((app) => app.kind !== 'frontend')
 
   return (
     <>
@@ -462,17 +574,20 @@ function DashboardContent({
        * the difference between a short list and a wrong one. */}
       {snapshot.degraded ? (
         <p className="as-status as-status--danger" role="status">
-          Port allocations could not be read, so only running processes are
-          listed.
+          Application inventory is incomplete, so only currently running
+          applications are listed.
         </p>
       ) : null}
       <FrontendSection apps={frontends} />
-      <SupportingSection apps={supporting} />
     </>
   )
 }
 
-export function ProcessesView() {
+export function ProcessesView({
+  viewer = detectViewer(window.location.hostname),
+}: {
+  viewer?: Viewer
+}) {
   const {
     data,
     error,
@@ -483,19 +598,69 @@ export function ProcessesView() {
     togglePaused,
   } = useDashboard()
 
+  const frontendApps = data?.apps.filter((app) => app.kind === 'frontend')
+
+  const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
+  const [actionError, setActionError] = useState<string | null>(null)
+  const request = useCallback(
+    async (target: LifecycleTarget, action: LifecycleAction) => {
+      const key = lifecycleTargetKey(target)
+      setActionError(null)
+      setPending((current) => new Set(current).add(key))
+      try {
+        await requestLifecycle(target, action)
+        // The daemon answers 202 before the work is done. The snapshot shows
+        // the transition at once and the outcome a moment later.
+        await refresh()
+        window.setTimeout(() => void refresh(), 1_500)
+      } catch (error) {
+        setActionError(
+          error instanceof Error ? error.message : 'The request was not accepted.',
+        )
+      } finally {
+        setPending((current) => {
+          const next = new Set(current)
+          next.delete(key)
+          return next
+        })
+      }
+    },
+    [refresh],
+  )
+  const lifecycle = useMemo<LifecycleControls | null>(
+    () =>
+      data?.lifecycle_controls
+        ? {
+            request: (target, action) => void request(target, action),
+            isPending: (target) => pending.has(lifecycleTargetKey(target)),
+          }
+        : null,
+    [data?.lifecycle_controls, pending, request],
+  )
+
   return (
-    <>
+    <ViewerContext.Provider value={viewer}>
+      <LifecycleContext.Provider value={lifecycle}>
       <DashboardShell
         activeView="processes"
-        summaryLabel="Process fleet"
+        summaryLabel="Applications"
         metrics={
-          data
+          frontendApps
             ? [
-                { label: 'background', value: data.background_count },
-                { label: 'foreground', value: data.foreground_count },
+                { label: 'apps', value: frontendApps.length },
+                {
+                  label: 'available',
+                  value: frontendApps.filter(
+                    (app) => getNavigationTarget(app, viewer) !== null,
+                  ).length,
+                },
                 {
                   label: 'need attention',
-                  value: data.attention_count,
+                  value: frontendApps.filter(
+                    (app) =>
+                      app.status !== 'running' &&
+                      app.status !== 'not_started',
+                  ).length,
                   attention: true,
                 },
               ]
@@ -510,6 +675,11 @@ export function ProcessesView() {
         <h1 id="page-title" className="as-sr-only" tabIndex={-1}>
           Processes
         </h1>
+        {actionError ? (
+          <p className="as-status as-status--danger pm-lifecycle-error" role="alert">
+            {actionError}
+          </p>
+        ) : null}
         <DashboardContent
           snapshot={data}
           error={error}
@@ -517,6 +687,7 @@ export function ProcessesView() {
           onRetry={() => void refresh()}
         />
       </main>
-    </>
+      </LifecycleContext.Provider>
+    </ViewerContext.Provider>
   )
 }

@@ -171,6 +171,7 @@ fn cmd_init(
     };
 
     let proj_config = ProjConfig {
+        default_services: Vec::new(),
         language: lang.clone(),
         framework: fw.clone(),
         config_version: String::new(),
@@ -292,6 +293,7 @@ fn cmd_add(language: Option<String>, framework: Option<String>) -> Result<()> {
 
     let head = proj::config_repo_head(&repo_path)?;
     let proj_config = ProjConfig {
+        default_services: Vec::new(),
         language: lang.clone(),
         framework: fw.clone(),
         config_version: head.clone(),
